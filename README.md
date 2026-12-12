@@ -13,12 +13,17 @@ web PWA with timed rounds, validation, scoring, results, and replay.
 
 ## Run locally
 
+Requires Node 20+ (22 works). From a clean tree:
+
 ```bash
+rm -rf node_modules
 npm install
 npm run dev
 ```
 
 Open the printed local URL, click **Play Solo**, and play a 90-second round.
+
+> **Note:** The app uses Vite 6 (not Vite 8/Rolldown) so `npm install` works reliably on macOS and Linux without platform-native binding issues.
 
 Other scripts:
 
