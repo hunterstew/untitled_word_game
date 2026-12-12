@@ -324,51 +324,111 @@
   font-size: 0.95rem;
 }
 
-.word-list {
+.legend {
+  display: flex;
+  gap: 1rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.legend .word {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.score-over {
+  font-family: var(--font-ui);
+  font-size: 0.85em;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 0.1rem;
+}
+
+.word-grid {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  max-height: 40vh;
+  max-height: min(50vh, 28rem);
   overflow: auto;
 }
 
-.word-list.stacked {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  gap: 0.35rem;
+.word-grid.two-col {
+  column-count: 2;
+  column-gap: 1.25rem;
 }
 
-.word-list li {
-  display: inline-flex;
+.word-grid.two-col li {
+  break-inside: avoid;
+}
+
+.word-grid.letter-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.85rem 1rem;
+}
+
+.word-grid-col-label {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--sea-deep);
+  letter-spacing: 0.08em;
+  margin-bottom: 0.35rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid rgba(28, 58, 72, 0.12);
+}
+
+.word-grid-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.word-grid li,
+.word-grid-list li {
+  display: flex;
   align-items: baseline;
-  gap: 0.4rem;
-  padding: 0.35rem 0.55rem;
-  background: rgba(46, 139, 126, 0.08);
-  border-radius: 0.35rem;
-  font-size: 0.95rem;
-}
-
-.word-list.stacked li {
   justify-content: space-between;
-  background: transparent;
-  border-bottom: 1px solid rgba(28, 58, 72, 0.08);
-  border-radius: 0;
-  padding: 0.45rem 0.1rem;
+  gap: 0.4rem;
+  padding: 0.22rem 0.1rem;
+  font-size: 0.92rem;
+  border-bottom: 1px solid rgba(28, 58, 72, 0.06);
 }
 
-.word-list .word {
+.word-grid .word,
+.legend .word {
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  font-weight: 600;
   color: var(--ink);
+  font-weight: 500;
 }
 
-.word-list .pts {
+.word-grid .word.found,
+.legend .word.found {
+  font-weight: 700;
+}
+
+.word-grid .word.missed,
+.legend .word.missed {
+  font-weight: 400;
   color: var(--muted);
-  font-size: 0.85rem;
+}
+
+.word-grid .pts {
+  color: var(--muted);
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .word-grid.two-col {
+    column-count: 2;
+  }
+
+  .word-grid.letter-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .results-header {

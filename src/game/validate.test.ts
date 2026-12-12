@@ -136,12 +136,30 @@ describe('summarizeResults', () => {
   })
 
   it('handles an empty round', () => {
-    expect(summarizeResults([])).toEqual({
-      words: [],
-      wordCount: 0,
-      score: 0,
-      longestWords: [],
-      highestScoringWords: [],
-    })
+    const summary = summarizeResults([], [], 0)
+    expect(summary.words).toEqual([])
+    expect(summary.wordCount).toBe(0)
+    expect(summary.score).toBe(0)
+    expect(summary.maxScore).toBe(0)
+    expect(summary.allValidWords).toEqual([])
+    expect(summary.longestWords).toEqual([])
+    expect(summary.highestScoringWords).toEqual([])
+  })
+
+  it('includes max score and found-word set for results', () => {
+    const all = [
+      { word: 'cat', points: 1 },
+      { word: 'cast', points: 2 },
+      { word: 'seat', points: 2 },
+    ]
+    const summary = summarizeResults(
+      [{ word: 'cat', points: 1 }],
+      all,
+      5,
+    )
+    expect(summary.maxScore).toBe(5)
+    expect(summary.foundWordSet.has('cat')).toBe(true)
+    expect(summary.foundWordSet.has('cast')).toBe(false)
+    expect(summary.allValidWords).toEqual(all)
   })
 })

@@ -34,6 +34,9 @@ export interface SoloRoundState {
   durationMs: number
   submitted: ScoredWord[]
   score: number
+  /** Every dictionary word makeable from this round's letters (A–Z). */
+  allValidWords: ScoredWord[]
+  maxScore: number
   lastFeedback: string | null
   lastFeedbackOk: boolean | null
 }
@@ -42,6 +45,9 @@ export interface SoloResultsSummary {
   words: ScoredWord[]
   wordCount: number
   score: number
+  maxScore: number
+  allValidWords: ScoredWord[]
+  foundWordSet: ReadonlySet<string>
   longestWords: string[]
   highestScoringWords: ScoredWord[]
 }

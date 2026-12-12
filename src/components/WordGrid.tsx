@@ -1,0 +1,119 @@
+import { useMemo } from 'react'
+
+export interface WordGridItem {
+  word: string
+  points?: number
+  found?: boolean
+}
+
+interface WordGridProps {
+  words: WordGridItem[]
+  /** When true, found words render bold; missed words regular. */
+  highlightFound?: boolean
+  showPoints?: boolean
+  emptyMessage?: string
+}
+
+function groupByInitial(words: WordGridItem[]): [string, WordGridItem[]][] {
+  const groups = new Map<string, WordGridItem[]>()
+  for (const item of words) {
+    const key = item.word[0]?.toUpperCase() ?? '#'
+    const list = groups.get(key)
+    if (list) list.push(item)
+    else groups.set(key, [item])
+  }
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))
+}
+
+/**
+ * Alphabetical word display.
+ * Wide screens: one column per starting letter when there are multiple initials.
+ * Narrow / single-initial: two-column alpha flow.
+ */
+export function WordGrid({
+  words,
+  highlightFound = false,
+  showPoints = false,
+  emptyMessage = 'Nothing yet.',
+}: WordGridProps) {
+  const sorted = useMemo(
+    () =>
+      [...words].sort((a, b) => a.word.localeCompare(b.word)),
+    [words],
+  )
+  const groups = useMemo(() => groupByInitial(sorted), [sorted])
+  const useLetterColumns = groups.length >= 2
+
+  if (sorted.length === 0) {
+    return <p className="empty-words">{emptyMessage}</p>
+  }
+
+  if (useLetterColumns) {
+    return (
+      <div
+        className="word-grid letter-columns"
+        style={{ ['--col-count' as string]: Math.min(groups.length, 6) }}
+      >
+        {groups.map(([letter, items]) => (
+          <div key={letter} className="word-grid-col">
+            <div className="word-grid-col-label" aria-hidden="true">
+              {letter}
+            </div>
+            <ul className="word-grid-list">
+              {items.map((item) => (
+                <WordRow
+                  key={item.word}
+                  item={item}
+                  highlightFound={highlightFound}
+                  showPoints={showPoints}
+                />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <ul className="word-grid two-col">
+      {sorted.map((item) => (
+        <WordRow
+          key={item.word}
+          item={item}
+          highlightFound={highlightFound}
+          showPoints={showPoints}
+        />
+      ))}
+    </ul>
+  )
+}
+
+function WordRow({
+  item,
+  highlightFound,
+  showPoints,
+}: {
+  item: WordGridItem
+  highlightFound: boolean
+  showPoints: boolean
+}) {
+  const found = item.found !== false
+  const className =
+    highlightFound && item.found === false
+      ? 'word missed'
+      : highlightFound
+        ? 'word found'
+        : 'word'
+
+  return (
+    <li>
+      <span className={className}>{item.word}</span>
+      {showPoints && item.points != null ? (
+        <span className="pts">
+          {found || !highlightFound ? `+${item.points}` : item.points}
+        </span>
+      ) : null}
+    </li>
+  )
+}

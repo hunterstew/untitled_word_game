@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ScoredWord } from '../game/types'
+import { WordGrid } from './WordGrid'
 
 interface RoundScreenProps {
   letters: string[]
@@ -44,7 +45,6 @@ export function RoundScreen({
     const result = onSubmit(value)
     if (result.ok) setInput('')
     else {
-      // Keep text so the player can edit; select for quick replace
       inputRef.current?.select()
     }
   }
@@ -129,18 +129,11 @@ export function RoundScreen({
         <h2 className="panel-title">
           Your words <span className="count">({submitted.length})</span>
         </h2>
-        {submitted.length === 0 ? (
-          <p className="empty-words">Nothing yet — keep looking.</p>
-        ) : (
-          <ul className="word-list">
-            {[...submitted].reverse().map((entry) => (
-              <li key={entry.word}>
-                <span className="word">{entry.word}</span>
-                <span className="pts">+{entry.points}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <WordGrid
+          words={submitted.map((w) => ({ word: w.word, points: w.points }))}
+          showPoints
+          emptyMessage="Nothing yet — keep looking."
+        />
       </div>
     </section>
   )

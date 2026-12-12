@@ -59,12 +59,21 @@ export function submitWord(
   }
 }
 
-export function summarizeResults(words: ScoredWord[]) {
+export function summarizeResults(
+  words: ScoredWord[],
+  allValidWords: ScoredWord[] = [],
+  maxScore = 0,
+) {
+  const foundWordSet = new Set(words.map((w) => w.word))
+
   if (words.length === 0) {
     return {
       words,
       wordCount: 0,
       score: 0,
+      maxScore,
+      allValidWords,
+      foundWordSet,
       longestWords: [] as string[],
       highestScoringWords: [] as ScoredWord[],
     }
@@ -82,6 +91,9 @@ export function summarizeResults(words: ScoredWord[]) {
     words,
     wordCount: words.length,
     score,
+    maxScore,
+    allValidWords,
+    foundWordSet,
     longestWords,
     highestScoringWords,
   }

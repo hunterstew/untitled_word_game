@@ -1,4 +1,5 @@
 import type { SoloResultsSummary } from '../game/types'
+import { WordGrid } from './WordGrid'
 
 interface ResultsScreenProps {
   summary: SoloResultsSummary
@@ -11,6 +12,12 @@ export function ResultsScreen({
   letters,
   onContinue,
 }: ResultsScreenProps) {
+  const solutionItems = summary.allValidWords.map((w) => ({
+    word: w.word,
+    points: w.points,
+    found: summary.foundWordSet.has(w.word),
+  }))
+
   return (
     <section className="screen results-screen">
       <header className="results-header">
@@ -32,11 +39,17 @@ export function ResultsScreen({
       <dl className="stat-row">
         <div>
           <dt>Score</dt>
-          <dd>{summary.score}</dd>
+          <dd>
+            {summary.score}
+            <span className="score-over">/{summary.maxScore}</span>
+          </dd>
         </div>
         <div>
           <dt>Words</dt>
-          <dd>{summary.wordCount}</dd>
+          <dd>
+            {summary.wordCount}
+            <span className="score-over">/{summary.allValidWords.length}</span>
+          </dd>
         </div>
         <div>
           <dt>Longest</dt>
@@ -59,21 +72,22 @@ export function ResultsScreen({
       </dl>
 
       <div className="word-list-panel results">
-        <h2 className="panel-title">Words found</h2>
-        {summary.words.length === 0 ? (
-          <p className="empty-words">No valid words this round.</p>
-        ) : (
-          <ul className="word-list stacked">
-            {[...summary.words]
-              .sort((a, b) => b.points - a.points || b.word.length - a.word.length)
-              .map((entry) => (
-                <li key={entry.word}>
-                  <span className="word">{entry.word}</span>
-                  <span className="pts">{entry.points} pts</span>
-                </li>
-              ))}
-          </ul>
-        )}
+        <h2 className="panel-title">
+          All valid words{' '}
+          <span className="count">
+            ({summary.wordCount}/{summary.allValidWords.length} found)
+          </span>
+        </h2>
+        <p className="legend">
+          <span className="word found">Found</span>
+          <span className="word missed">Missed</span>
+        </p>
+        <WordGrid
+          words={solutionItems}
+          highlightFound
+          showPoints
+          emptyMessage="No valid words for this letter pool."
+        />
       </div>
 
       <div className="cta-row sticky-cta">

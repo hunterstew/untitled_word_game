@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { generatePlayableLetterPool } from './playablePool'
+import { findAllValidWords, totalPossibleScore } from './solutions'
 import type { ScoredWord, SoloRoundState, SubmitResult } from './types'
 import { summarizeResults, submitWord } from './validate'
 
@@ -12,6 +13,8 @@ const initialState = (): SoloRoundState => ({
   durationMs: ROUND_DURATION_MS,
   submitted: [],
   score: 0,
+  allValidWords: [],
+  maxScore: 0,
   lastFeedback: null,
   lastFeedbackOk: null,
 })
@@ -45,6 +48,8 @@ export function useSoloGame(dictionary: ReadonlySet<string> | null) {
   const startRound = useCallback(() => {
     if (!dictionary || dictionary.size === 0) return
     const letters = generatePlayableLetterPool(dictionary)
+    const allValidWords = findAllValidWords(letters, dictionary)
+    const maxScore = totalPossibleScore(allValidWords)
     submittedSetRef.current = new Set()
     const endsAt = Date.now() + ROUND_DURATION_MS
     setNow(Date.now())
@@ -55,6 +60,8 @@ export function useSoloGame(dictionary: ReadonlySet<string> | null) {
       durationMs: ROUND_DURATION_MS,
       submitted: [],
       score: 0,
+      allValidWords,
+      maxScore,
       lastFeedback: null,
       lastFeedbackOk: null,
     })
@@ -88,21 +95,31 @@ export function useSoloGame(dictionary: ReadonlySet<string> | null) {
 
       const entry: ScoredWord = { word: result.word, points: result.points }
       submittedSetRef.current.add(result.word)
-      setState((prev) => ({
-        ...prev,
-        submitted: [...prev.submitted, entry],
-        score: prev.score + result.points,
-        lastFeedback: `+${result.points} · ${result.word.toUpperCase()}`,
-        lastFeedbackOk: true,
-      }))
+      setState((prev) => {
+        const submitted = [...prev.submitted, entry].sort((a, b) =>
+          a.word.localeCompare(b.word),
+        )
+        return {
+          ...prev,
+          submitted,
+          score: prev.score + result.points,
+          lastFeedback: `+${result.points} · ${result.word.toUpperCase()}`,
+          lastFeedbackOk: true,
+        }
+      })
       return result
     },
     [dictionary, state.letters, state.phase],
   )
 
   const results = useMemo(
-    () => summarizeResults(state.submitted),
-    [state.submitted],
+    () =>
+      summarizeResults(
+        state.submitted,
+        state.allValidWords,
+        state.maxScore,
+      ),
+    [state.submitted, state.allValidWords, state.maxScore],
   )
 
   return {
