@@ -1,0 +1,55 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&display=swap');
+
+:root {
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-ui: 'Manrope', system-ui, sans-serif;
+  --ink: #16323c;
+  --ink-soft: #2a4a55;
+  --muted: #5c7380;
+  --sea: #2e8b7e;
+  --sea-deep: #1f6a60;
+  --accent: #c98a3a;
+  --accent-hot: #b57628;
+  --accent-ink: #1a1408;
+  --danger: #b2433b;
+  --bg0: #e7eef0;
+  --bg1: #d5e4df;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background:
+    linear-gradient(165deg, var(--bg0), var(--bg1) 55%, #cfdad4),
+    repeating-linear-gradient(
+      -12deg,
+      transparent,
+      transparent 11px,
+      rgba(22, 50, 60, 0.015) 11px,
+      rgba(22, 50, 60, 0.015) 12px
+    );
+  background-attachment: fixed;
+}
+
+button,
+input {
+  font: inherit;
+}
