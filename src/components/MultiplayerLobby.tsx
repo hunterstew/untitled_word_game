@@ -12,6 +12,9 @@ export function MultiplayerLobby({ onBack, onEnterRoom }: MultiplayerLobbyProps)
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   const [joinCode, setJoinCode] = useState('')
   const [mode, setMode] = useState<'pick' | 'join'>('pick')
+  const [editingName, setEditingName] = useState(
+    () => !(localStorage.getItem(NAME_KEY) ?? '').trim(),
+  )
 
   useEffect(() => {
     if (name.trim()) localStorage.setItem(NAME_KEY, name.trim())
@@ -19,6 +22,7 @@ export function MultiplayerLobby({ onBack, onEnterRoom }: MultiplayerLobbyProps)
 
   const trimmed = name.trim()
   const canGo = trimmed.length > 0
+  const remembered = canGo && !editingName
 
   return (
     <section className="screen lobby-screen">
@@ -27,21 +31,43 @@ export function MultiplayerLobby({ onBack, onEnterRoom }: MultiplayerLobbyProps)
       </button>
       <h1 className="results-title">Play with friends</h1>
       <p className="lede quiet">
-        Guest mode — pick a display name (not saved as an account). Max 8 players
-        per room.
+        Guest mode — your display name sticks on this device (not an account).
+        Max 8 players per room.
       </p>
 
-      <label className="field">
-        <span>Display name</span>
-        <input
-          className="word-input"
-          value={name}
-          maxLength={20}
-          autoComplete="nickname"
-          placeholder="Your name"
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
+      {remembered ? (
+        <div className="remembered-name">
+          <p className="playing-as">
+            Playing as <strong>{trimmed}</strong>
+          </p>
+          <button
+            type="button"
+            className="btn ghost compact"
+            onClick={() => setEditingName(true)}
+          >
+            Change name
+          </button>
+        </div>
+      ) : (
+        <label className="field">
+          <span>Display name</span>
+          <input
+            className="word-input"
+            value={name}
+            maxLength={20}
+            autoComplete="nickname"
+            placeholder="Your name"
+            autoFocus
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => {
+              if (name.trim()) setEditingName(false)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && name.trim()) setEditingName(false)
+            }}
+          />
+        </label>
+      )}
 
       {mode === 'pick' ? (
         <div className="cta-stack">

@@ -32,7 +32,7 @@ Open the Vite URL, click **Play Solo** or **Play with Friends**.
 4. Host starts the round — both get the same letters; words stay private until time’s up.
 5. **Multiple rooms at once:** create another room in a third window with a different code — each code is its own PartyKit room instance.
 
-Guest mode: display name is stored in `localStorage` only (not an account).
+Guest mode: display name is stored in `localStorage` on this device (returning players see “Playing as …” — not a server account).
 
 > **Note:** The app uses Vite 6 (not Vite 8/Rolldown) so `npm install` works reliably on macOS and Linux without platform-native binding issues.
 
