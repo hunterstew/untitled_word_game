@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts",
-    "sync:words": "node scripts/sync-wordly-words.mjs"
+    "build:words": "python3 tools/build_words.py"
   },
   "dependencies": {
     "react": "^19.3.1",

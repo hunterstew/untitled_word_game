@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 /**
- * Pull Spelly Bee word lists from jakeshake/wordly (MIT) into public/.
+ * @deprecated Prefer `npm run build:words` (tools/build_words.py).
  *
- * dictionary.txt  ← BEE_ANSWERS  (valid submissions)
- * seed-words.txt  ← BEE_WORDS    (pangram seeds for letter pools)
- *
- * Usage: node scripts/sync-wordly-words.mjs
+ * Emergency fallback: pull wordly's prebuilt Spelly Bee lists if you cannot
+ * run the Python build. Those lists cap at 7 unique letters and are not
+ * ideal for free-repeat pools of size 8–10.
  */
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+console.warn(
+  'Deprecated: use `npm run build:words` instead.\n' +
+    'Falling back to wordly prebuilt lists (≤7 unique letters)…',
+)
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SRC =

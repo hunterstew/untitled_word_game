@@ -9,7 +9,8 @@ web PWA with timed rounds, validation, scoring, results, and replay.
 - Vite + React + TypeScript
 - Installable PWA (`vite-plugin-pwa`)
 - Client-side solo play (no accounts, no database)
-- Word lists from [jakeshake/wordly](https://github.com/jakeshake/wordly) Spelly Bee data (MIT)
+- Word lists built by `tools/build_words.py` (same sources/filters as
+  [wordly](https://github.com/jakeshake/wordly) Spelly Bee, MIT-adapted; unique-letter cap 10 for 6–10 tile pools)
 
 ## Run locally
 
@@ -31,44 +32,46 @@ Other scripts:
 npm test          # unit tests (letters, validation, scoring, seeds)
 npm run build     # production build
 npm run preview   # serve the production build
-npm run sync:words  # refresh dictionary/seeds from wordly's words-bee.js
+npm run build:words  # regenerate dictionary/seeds (needs: pip install wordfreq lemminflect)
 ```
 
 ## How words & letter pools work
 
-Two files, two jobs (same split as wordly’s Spelly Bee):
+You’re not wrong about the pipeline: we take ENABLE as the base and apply the
+same automatic filters wordly/NYT Bee use (frequency, SCOWL, NYT accept/reject
+archives, blocklists, **no S**). We are **not** hand-weeding. The one Shared
+Letters change vs Bee is raising the unique-letter cap from **7 → 10** so
+6–10 tile pools work for both strict and free-repeat.
 
-| File | Source | Role |
-| --- | --- | --- |
-| `public/dictionary.txt` | wordly `BEE_ANSWERS` (~22k) | **Valid submissions** — common / NYT-Bee-style vocab |
-| `public/seed-words.txt` | wordly `BEE_WORDS` (~13k) | **Pangram seeds** — common words used to pick the tile pool |
+Build with:
 
-### Validation list (`dictionary.txt`)
+```bash
+pip install wordfreq lemminflect
+npm run build:words   # → tools/build_words.py
+```
 
-- Modeled on NYT Spelling Bee answers (via wordly’s build): frequency + SCOWL + NYT archive verdicts
-- Length ≥ **4**
-- **No letter S** (same as NYT Bee — keeps most plural spam out)
-- This is intentionally *not* the full ENABLE Scrabble list (too many obscure words)
+| File | Role |
+| --- | --- |
+| `public/dictionary.txt` | **Valid submissions** (~30k) |
+| `public/seed-words.txt` | **Pangram seeds** (~16k common words) |
+
+### Validation (`dictionary.txt`)
+
+- Length ≥ **4**, **no S**
+- NYT Bee archive verdict when available; otherwise common/SCOWL/inflection fallback
+- Not raw ENABLE
 
 ### Pangram-guaranteed pools (`seed-words.txt`)
 
-**Default (strict multiset — current MVP):**
+One seed file; filtered at game time:
 
-1. Pick pool size 7 or 8.
-2. Pick a random seed word whose **length equals the pool size**.
-3. Shuffle that word’s letters → those are the tiles.
-4. The seed itself is always a **pangram**: it uses every tile (an anagram of the whole pool). Words cannot use a letter more times than it appears.
-5. Re-roll if the pool has too few dictionary answers (&lt; ~20).
+| Mode | Seed filter | Pool | Pangram means |
+| --- | --- | --- | --- |
+| **Strict** (MVP default) | `length === N` | those N tiles (multiset) | uses every tile |
+| **Free-repeat** (future) | `uniqueLetters === N` | N unique letters | uses each letter ≥ once |
 
-So every round has at least one full-board word. 6/9/10-letter pools later are the same filter (`length === size`) — no separate lists required.
-
-**Future free-repeat modifier:**
-
-- Filter seeds with **exactly N unique letters** (`length ≥ N`).
-- Pool = those N unique letters; pangram = uses each letter at least once (repeats allowed in words).
-- Same seed file; filtered at game time via `letterReuse: 'free'`.
-
-Refresh lists anytime with `npm run sync:words` (fetches wordly’s generated `words-bee.js`).
+MVP picks N = 7 or 8. 6/9/10 are the same filters (seeds exist for both modes).
+Re-roll if a pool has too few answers (~20+).
 
 ## Current scope
 
@@ -95,9 +98,9 @@ Refresh lists anytime with `npm run sync:words` (fetches wordly’s generated `w
 | Letters | 7 or 8 (always has a full-pool pangram) |
 | Min word length | 4 |
 | Scoring | 4→2, 5→4, 6→6, 7→9, 8+→12 |
-| Letter use | Multiset counts from the shared pool |
-| Dictionary | wordly BEE_ANSWERS (no S) |
+| Letter use | Multiset counts from the shared pool (free-repeat later) |
+| Dictionary | `tools/build_words.py` output (no S, ≤10 unique letters) |
 
 ## Credits
 
-- Word data via [wordly](https://github.com/jakeshake/wordly) (MIT), built from ENABLE, wordfreq, SCOWL, lemminflect, NYT Bee archives, and LDNOOBW.
+- Word-list pipeline adapted from [wordly](https://github.com/jakeshake/wordly) (MIT), using ENABLE, wordfreq, SCOWL, lemminflect, NYT Bee archives, and LDNOOBW.
