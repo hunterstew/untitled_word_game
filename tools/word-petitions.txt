@@ -1,0 +1,9 @@
+# Shared Letters word petitions.
+#
+# One word per line to accept it even if the automatic lists miss it;
+# prefix with "-" to reject a word they include.
+# Then run: python3 tools/build_words.py
+#
+# Words must be in ENABLE, 4+ letters, no S, and at most 10 distinct letters.
+
+appellee   # from wordly household petition
