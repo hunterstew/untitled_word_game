@@ -109,6 +109,7 @@ function PlayerChip({
   ready,
   showReady,
   isHost,
+  rank,
   score,
   wordCount,
 }: {
@@ -117,14 +118,14 @@ function PlayerChip({
   ready?: boolean
   showReady?: boolean
   isHost?: boolean
+  rank?: number
   score?: number
   wordCount?: number
 }) {
   return (
     <div className="player-chip">
-      <span className="avatar-circle" style={{ background: color }} aria-hidden>
-        {name.slice(0, 1).toUpperCase()}
-      </span>
+      {rank != null ? <span className="rank-num">{rank}</span> : null}
+      <span className="color-swatch" style={{ background: color }} aria-hidden />
       <span className="player-chip-name">
         {name}
         {isHost ? ' · host' : ''}
@@ -313,30 +314,45 @@ function ResultsView({
     () => Object.fromEntries(room.players.map((p) => [p.id, p])),
     [room.players],
   )
-  const ranked = useMemo(
+  const roundRanked = useMemo(
     () => [...room.players].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
     [room.players],
   )
-  const winner = ranked[0]
+  const overallRanked = useMemo(
+    () => [...room.players].sort((a, b) => (b.totalScore ?? 0) - (a.totalScore ?? 0)),
+    [room.players],
+  )
+  const roundWinner = roundRanked[0]
+  const overallLeader = overallRanked[0]
   const inCount = room.players.filter((p) => p.ready).length
   const rematchOpen = room.rematchOpen
+  const showOverall = room.roundNumber > 1
 
-  const solutionItems = (room.allValidWords ?? []).map((w) => ({
-    word: w.word,
-    points: w.points,
-    pangram: w.pangram,
-    found: (foundBy[w.word]?.length ?? 0) > 0,
-    finders: foundBy[w.word] ?? [],
-  }))
+  const solutionItems = (room.allValidWords ?? []).map((w) => {
+    const finders = foundBy[w.word] ?? []
+    return {
+      word: w.word,
+      points: w.points,
+      pangram: w.pangram,
+      found: finders.length > 0,
+      finders,
+      youFound: finders.includes(room.you.id),
+      solo: finders.length === 1,
+    }
+  })
 
   return (
     <section className="screen results-screen">
-      <p className="eyebrow">Round over · {room.roomCode}</p>
+      <p className="eyebrow">
+        Round {room.roundNumber} · {room.roomCode}
+      </p>
       <h1 className="results-title">Results</h1>
-      {winner ? (
+      {roundWinner ? (
         <p className="lede quiet winner-line">
-          {winner.name} leads with {winner.score ?? 0}
-          {room.maxScore != null ? ` / ${room.maxScore}` : ''} pts
+          {roundWinner.name} took the round
+          {showOverall && overallLeader
+            ? ` · ${overallLeader.name} leads overall`
+            : ''}
         </p>
       ) : null}
 
@@ -348,33 +364,55 @@ function ResultsView({
         ))}
       </div>
 
-      <div className="scoreboard">
-        {ranked.map((p) => (
-          <PlayerChip
-            key={p.id}
-            name={p.name}
-            color={p.color}
-            ready={p.ready}
-            showReady={rematchOpen}
-            isHost={p.id === room.hostId}
-            score={p.score}
-            wordCount={p.wordCount}
-          />
-        ))}
+      <div className={`ranking-grid${showOverall ? '' : ' single'}`}>
+        <div className="ranking-col">
+          <h2 className="panel-title">This round</h2>
+          <div className="scoreboard">
+            {roundRanked.map((p, i) => (
+              <PlayerChip
+                key={p.id}
+                rank={i + 1}
+                name={p.name}
+                color={p.color}
+                ready={p.ready}
+                showReady={rematchOpen}
+                isHost={p.id === room.hostId}
+                score={p.score}
+                wordCount={p.wordCount}
+              />
+            ))}
+          </div>
+        </div>
+        {showOverall ? (
+          <div className="ranking-col">
+            <h2 className="panel-title">Overall</h2>
+            <div className="scoreboard">
+              {overallRanked.map((p, i) => (
+                <PlayerChip
+                  key={p.id}
+                  rank={i + 1}
+                  name={p.name}
+                  color={p.color}
+                  isHost={p.id === room.hostId}
+                  score={p.totalScore}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <p className="hint your-score-line">
-        You: {room.you.score}
-        {room.maxScore != null ? ` / ${room.maxScore}` : ''} ·{' '}
+        You this round: {room.you.score}
+        {room.maxScore != null ? ` / ${room.maxScore}` : ''}
+        {showOverall ? ` · overall ${room.you.totalScore}` : ''} ·{' '}
         {room.you.submitted.length} words
       </p>
 
       <div className="legend player-legend">
         {room.players.map((p) => (
           <span key={p.id} className="legend-player">
-            <span className="avatar-circle tiny" style={{ background: p.color }}>
-              {p.name.slice(0, 1).toUpperCase()}
-            </span>
+            <span className="color-swatch" style={{ background: p.color }} />
             {p.name}
           </span>
         ))}
@@ -384,37 +422,54 @@ function ResultsView({
         <h2 className="panel-title">
           All valid words{' '}
           <span className="count">
-            (circles = who found it · muted = nobody)
+            (color bar = who found it · muted = nobody · solo = only one)
           </span>
         </h2>
         <ul className="mp-word-list">
-          {solutionItems.map((item) => (
-            <li key={item.word} className={item.found ? 'found-row' : 'missed-row'}>
-              <span
-                className={`word ${item.found ? 'found' : 'missed'}${item.pangram ? ' pangram' : ''}`}
+          {solutionItems.map((item) => {
+            const finderNames = item.finders
+              .map((id) => playerById[id]?.name)
+              .filter(Boolean)
+              .join(', ')
+            return (
+              <li
+                key={item.word}
+                className={`${item.found ? 'found-row' : 'missed-row'}${item.youFound ? ' yours' : ''}`}
               >
-                {item.word}
-                {item.pangram ? ' ★' : ''}
-              </span>
-              <span className="finder-dots">
-                {item.finders.map((id) => {
-                  const p = playerById[id]
-                  if (!p) return null
-                  return (
-                    <span
-                      key={id}
-                      className="avatar-circle tiny"
-                      style={{ background: p.color }}
-                      title={p.name}
-                    >
-                      {p.name.slice(0, 1).toUpperCase()}
-                    </span>
-                  )
-                })}
-              </span>
-              <span className="pts">{item.points}</span>
-            </li>
-          ))}
+                <div className="mp-word-main">
+                  <span
+                    className={`word ${item.found ? 'found' : 'missed'}${item.pangram ? ' pangram' : ''}`}
+                  >
+                    {item.word}
+                    {item.pangram ? ' ★' : ''}
+                    {item.solo ? <span className="solo-tag">solo</span> : null}
+                  </span>
+                  <span className="pts">{item.points}</span>
+                </div>
+                {item.found ? (
+                  <div
+                    className="finder-bar"
+                    title={finderNames}
+                    aria-label={`Found by ${finderNames}`}
+                  >
+                    {item.finders.map((id) => {
+                      const p = playerById[id]
+                      if (!p) return null
+                      return (
+                        <span
+                          key={id}
+                          className="finder-seg"
+                          style={{ background: p.color }}
+                        />
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="finder-bar empty" aria-hidden />
+                )}
+              </li>
+            )
+          })}
         </ul>
       </div>
 

@@ -28,6 +28,8 @@ interface PlayerState {
   ready: boolean
   submitted: ScoredWordDTO[]
   score: number
+  /** Points from completed rounds only until results; then includes this round. */
+  totalScore: number
 }
 
 export default class RoomServer implements Party.Server {
@@ -39,6 +41,7 @@ export default class RoomServer implements Party.Server {
   allValidWords: ScoredWordDTO[] = []
   maxScore = 0
   rematchOpen = false
+  roundNumber = 0
   roundTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(readonly room: Party.Room) {}
@@ -132,6 +135,7 @@ export default class RoomServer implements Party.Server {
       ready: false,
       submitted: [],
       score: 0,
+      totalScore: 0,
     }
     this.players.set(conn.id, player)
     if (!this.hostId) this.hostId = conn.id
@@ -194,6 +198,7 @@ export default class RoomServer implements Party.Server {
   private beginRound() {
     this.clearRoundTimer()
     this.rematchOpen = false
+    this.roundNumber += 1
     for (const p of this.players.values()) {
       p.ready = false
       p.submitted = []
@@ -219,7 +224,10 @@ export default class RoomServer implements Party.Server {
     this.phase = 'results'
     this.endsAt = null
     this.rematchOpen = false
-    for (const p of this.players.values()) p.ready = false
+    for (const p of this.players.values()) {
+      p.ready = false
+      p.totalScore += p.score
+    }
     this.broadcastSnapshots()
   }
 
@@ -285,6 +293,7 @@ export default class RoomServer implements Party.Server {
     this.allValidWords = []
     this.maxScore = 0
     this.rematchOpen = false
+    this.roundNumber = 0
   }
 
   private clearRoundTimer() {
@@ -302,6 +311,7 @@ export default class RoomServer implements Party.Server {
         name: p.name,
         color: p.color,
         ready: p.ready,
+        totalScore: p.totalScore,
       }
       if (this.phase === 'results') {
         base.score = p.score
@@ -318,11 +328,13 @@ export default class RoomServer implements Party.Server {
       letters: this.letters,
       endsAt: this.endsAt,
       durationMs: ROUND_DURATION_MS,
+      roundNumber: this.roundNumber,
       rematchOpen: this.rematchOpen,
       you: {
         id: viewerId,
         submitted: you?.submitted ?? [],
         score: you?.score ?? 0,
+        totalScore: you?.totalScore ?? 0,
       },
     }
 

@@ -21,9 +21,11 @@ export interface PlayerPublic {
   color: string
   /** Opted in for next round (only meaningful when rematchOpen). */
   ready: boolean
-  /** Only present during results (and to yourself during play via private channel). */
+  /** This round’s score (results phase). */
   score?: number
   wordCount?: number
+  /** Session total across completed rounds (includes this round in results). */
+  totalScore?: number
 }
 
 export interface ScoredWordDTO {
@@ -40,6 +42,8 @@ export interface RoomSnapshot {
   letters: string[]
   endsAt: number | null
   durationMs: number
+  /** 1-based; 0 before the first round starts. */
+  roundNumber: number
   /**
    * Results: host has asked “Play again?” and players may opt in.
    * False while everyone is still browsing the board.
@@ -58,6 +62,7 @@ export interface RoomSnapshot {
     id: string
     submitted: ScoredWordDTO[]
     score: number
+    totalScore: number
   }
 }
 
