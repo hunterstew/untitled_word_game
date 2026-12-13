@@ -2,12 +2,14 @@ interface HomeScreenProps {
   dictionaryReady: boolean
   dictionaryError: string | null
   onPlaySolo: () => void
+  onPlayFriends: () => void
 }
 
 export function HomeScreen({
   dictionaryReady,
   dictionaryError,
   onPlaySolo,
+  onPlayFriends,
 }: HomeScreenProps) {
   return (
     <section className="screen home-screen">
@@ -19,7 +21,7 @@ export function HomeScreen({
           Find as many words as you can from one shared pool before time runs
           out.
         </p>
-        <div className="cta-row">
+        <div className="cta-stack">
           <button
             type="button"
             className="btn primary"
@@ -28,13 +30,21 @@ export function HomeScreen({
           >
             {dictionaryReady ? 'Play Solo' : 'Loading dictionary…'}
           </button>
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={onPlayFriends}
+            disabled={!dictionaryReady}
+          >
+            Play with Friends
+          </button>
         </div>
         {dictionaryError ? (
           <p className="error-text" role="alert">
             {dictionaryError}
           </p>
         ) : (
-          <p className="hint">90 seconds · 7–8 letters · Bee scoring</p>
+          <p className="hint">90 seconds · 7–8 letters · Bee scoring · guest rooms</p>
         )}
       </div>
     </section>

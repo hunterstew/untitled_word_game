@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
 import { HomeScreen } from './components/HomeScreen'
+import { MultiplayerLobby } from './components/MultiplayerLobby'
+import { MultiplayerRoom } from './components/MultiplayerRoom'
 import { ResultsScreen } from './components/ResultsScreen'
 import { RoundScreen } from './components/RoundScreen'
 import { loadDictionary } from './game/dictionary'
 import { useSoloGame } from './game/useSoloGame'
 import './App.css'
 
-type View = 'home' | 'round' | 'results'
+type View = 'home' | 'solo-round' | 'solo-results' | 'mp-lobby' | 'mp-room'
 
 export default function App() {
   const [dictionary, setDictionary] = useState<Set<string> | null>(null)
   const [dictionaryError, setDictionaryError] = useState<string | null>(null)
   const [view, setView] = useState<View>('home')
+  const [mpRoom, setMpRoom] = useState<string | null>(null)
+  const [mpName, setMpName] = useState<string | null>(null)
   const game = useSoloGame(dictionary)
 
   useEffect(() => {
@@ -33,19 +37,19 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (game.state.phase === 'results' && view === 'round') {
-      setView('results')
+    if (game.state.phase === 'results' && view === 'solo-round') {
+      setView('solo-results')
     }
   }, [game.state.phase, view])
 
   const playSolo = () => {
     game.startRound()
-    setView('round')
+    setView('solo-round')
   }
 
   const continueSolo = () => {
     game.startRound()
-    setView('round')
+    setView('solo-round')
   }
 
   return (
@@ -55,9 +59,10 @@ export default function App() {
           dictionaryReady={game.ready}
           dictionaryError={dictionaryError ?? game.seedError}
           onPlaySolo={playSolo}
+          onPlayFriends={() => setView('mp-lobby')}
         />
       )}
-      {view === 'round' && game.state.phase === 'playing' && (
+      {view === 'solo-round' && game.state.phase === 'playing' && (
         <RoundScreen
           letters={game.state.letters}
           remainingMs={game.remainingMs}
@@ -69,11 +74,31 @@ export default function App() {
           onSubmit={game.trySubmit}
         />
       )}
-      {view === 'results' && (
+      {view === 'solo-results' && (
         <ResultsScreen
           summary={game.results}
           letters={game.state.letters}
           onContinue={continueSolo}
+        />
+      )}
+      {view === 'mp-lobby' && (
+        <MultiplayerLobby
+          onBack={() => setView('home')}
+          onEnterRoom={(code, name) => {
+            setMpRoom(code)
+            setMpName(name)
+            setView('mp-room')
+          }}
+        />
+      )}
+      {view === 'mp-room' && mpRoom && mpName && (
+        <MultiplayerRoom
+          roomCode={mpRoom}
+          displayName={mpName}
+          onLeave={() => {
+            setMpRoom(null)
+            setView('home')
+          }}
         />
       )}
     </div>

@@ -1,0 +1,314 @@
+import type * as Party from 'partykit/server'
+import { generatePlayableLetterPool } from '../src/game/playablePool'
+import { isPangram } from '../src/game/scoring'
+import { findAllValidWords, totalPossibleScore } from '../src/game/solutions'
+import { submitWord } from '../src/game/validate'
+import { DICTIONARY_TEXT, SEED_WORDS_TEXT } from './embeddedWords'
+import {
+  MAX_ROOM_SIZE,
+  PLAYER_COLORS,
+  ROUND_DURATION_MS,
+  type ClientMessage,
+  type PlayerPublic,
+  type RoomPhase,
+  type RoomSnapshot,
+  type ScoredWordDTO,
+  type ServerMessage,
+} from '../shared/protocol'
+
+const DICTIONARY = new Set(
+  DICTIONARY_TEXT.split(/\n+/).map((w) => w.trim().toLowerCase()).filter(Boolean),
+)
+const SEEDS = SEED_WORDS_TEXT.split(/\n+/).map((w) => w.trim().toLowerCase()).filter(Boolean)
+
+interface PlayerState {
+  id: string
+  name: string
+  color: string
+  ready: boolean
+  submitted: ScoredWordDTO[]
+  score: number
+}
+
+export default class RoomServer implements Party.Server {
+  phase: RoomPhase = 'lobby'
+  hostId: string | null = null
+  players = new Map<string, PlayerState>()
+  letters: string[] = []
+  endsAt: number | null = null
+  allValidWords: ScoredWordDTO[] = []
+  maxScore = 0
+  roundTimer: ReturnType<typeof setTimeout> | null = null
+
+  constructor(readonly room: Party.Room) {}
+
+  onConnect(_conn: Party.Connection) {
+    // Wait for `hello` with display name before counting as a player.
+  }
+
+  onClose(conn: Party.Connection) {
+    const player = this.players.get(conn.id)
+    if (!player) return
+    this.players.delete(conn.id)
+    if (this.hostId === conn.id) {
+      const next = this.players.values().next().value as PlayerState | undefined
+      this.hostId = next?.id ?? null
+    }
+    if (this.players.size === 0) {
+      this.resetToLobby()
+    }
+    this.broadcastSnapshots()
+  }
+
+  onMessage(message: string | ArrayBuffer, sender: Party.Connection) {
+    if (typeof message !== 'string') return
+    let msg: ClientMessage
+    try {
+      msg = JSON.parse(message) as ClientMessage
+    } catch {
+      this.send(sender, { type: 'error', message: 'Bad message.' })
+      return
+    }
+
+    switch (msg.type) {
+      case 'hello':
+        this.handleHello(sender, msg.name)
+        break
+      case 'start_round':
+        this.handleStartRound(sender)
+        break
+      case 'submit_word':
+        this.handleSubmit(sender, msg.word)
+        break
+      case 'set_ready':
+        this.handleReady(sender, msg.ready)
+        break
+      case 'next_round':
+        this.handleNextRound(sender)
+        break
+      default:
+        this.send(sender, { type: 'error', message: 'Unknown message.' })
+    }
+  }
+
+  private handleHello(conn: Party.Connection, rawName: string) {
+    const name = rawName.trim().slice(0, 20)
+    if (name.length < 1) {
+      this.send(conn, { type: 'error', message: 'Display name required.' })
+      return
+    }
+
+    const existing = this.players.get(conn.id)
+    if (existing) {
+      existing.name = name
+      this.broadcastSnapshots()
+      return
+    }
+
+    if (this.players.size >= MAX_ROOM_SIZE) {
+      this.send(conn, { type: 'error', message: 'Room is full (max 8).' })
+      conn.close()
+      return
+    }
+
+    if (this.phase === 'playing') {
+      this.send(conn, {
+        type: 'error',
+        message: 'Round in progress — wait for results, then join.',
+      })
+      conn.close()
+      return
+    }
+
+    const color = PLAYER_COLORS[this.players.size % PLAYER_COLORS.length]!
+    const player: PlayerState = {
+      id: conn.id,
+      name,
+      color,
+      ready: false,
+      submitted: [],
+      score: 0,
+    }
+    this.players.set(conn.id, player)
+    if (!this.hostId) this.hostId = conn.id
+    this.broadcastSnapshots()
+  }
+
+  private handleStartRound(sender: Party.Connection) {
+    if (sender.id !== this.hostId) {
+      this.send(sender, { type: 'error', message: 'Only the host can start.' })
+      return
+    }
+    if (this.phase === 'playing') return
+    if (this.players.size < 1) {
+      this.send(sender, { type: 'error', message: 'Need at least one player.' })
+      return
+    }
+    this.beginRound()
+  }
+
+  private handleNextRound(sender: Party.Connection) {
+    if (sender.id !== this.hostId) {
+      this.send(sender, { type: 'error', message: 'Only the host can start the next round.' })
+      return
+    }
+    if (this.phase !== 'results' && this.phase !== 'lobby') {
+      this.send(sender, { type: 'error', message: 'Finish the current round first.' })
+      return
+    }
+    this.beginRound()
+  }
+
+  private beginRound() {
+    this.clearRoundTimer()
+    for (const p of this.players.values()) {
+      p.ready = false
+      p.submitted = []
+      p.score = 0
+    }
+
+    const { letters } = generatePlayableLetterPool(DICTIONARY, SEEDS)
+    const allValidWords = findAllValidWords(letters, DICTIONARY)
+    this.letters = letters
+    this.allValidWords = allValidWords
+    this.maxScore = totalPossibleScore(allValidWords)
+    this.endsAt = Date.now() + ROUND_DURATION_MS
+    this.phase = 'playing'
+
+    const delay = Math.max(0, this.endsAt - Date.now())
+    this.roundTimer = setTimeout(() => this.endRound(), delay + 50)
+    this.broadcastSnapshots()
+  }
+
+  private endRound() {
+    this.clearRoundTimer()
+    if (this.phase !== 'playing') return
+    this.phase = 'results'
+    this.endsAt = null
+    for (const p of this.players.values()) p.ready = false
+    this.broadcastSnapshots()
+  }
+
+  private handleSubmit(sender: Party.Connection, raw: string) {
+    const player = this.players.get(sender.id)
+    if (!player) return
+    if (this.phase !== 'playing' || !this.endsAt || Date.now() >= this.endsAt) {
+      this.send(sender, { type: 'submit_result', ok: false, message: 'The round is over.' })
+      if (this.phase === 'playing') this.endRound()
+      return
+    }
+
+    const already = new Set(player.submitted.map((w) => w.word))
+    const result = submitWord(raw, {
+      letters: this.letters,
+      dictionary: DICTIONARY,
+      alreadySubmitted: already,
+      roundActive: true,
+    })
+
+    if (!result.ok) {
+      this.send(sender, { type: 'submit_result', ok: false, message: result.message })
+      return
+    }
+
+    const pangram = isPangram(result.word, this.letters)
+    player.submitted.push({ word: result.word, points: result.points, pangram })
+    player.submitted.sort((a, b) => a.word.localeCompare(b.word))
+    player.score = result.totalScore
+
+    this.send(sender, {
+      type: 'submit_result',
+      ok: true,
+      word: result.word,
+      points: result.points,
+      score: player.score,
+      pangram,
+    })
+    // During play, only refresh the submitter's private snapshot pieces via full snapshot to them,
+    // and public roster (without others' words) to everyone.
+    this.broadcastSnapshots()
+  }
+
+  private handleReady(sender: Party.Connection, ready: boolean) {
+    const player = this.players.get(sender.id)
+    if (!player) return
+    if (this.phase !== 'results' && this.phase !== 'lobby') return
+    player.ready = ready
+    this.broadcastSnapshots()
+  }
+
+  private resetToLobby() {
+    this.clearRoundTimer()
+    this.phase = 'lobby'
+    this.letters = []
+    this.endsAt = null
+    this.allValidWords = []
+    this.maxScore = 0
+  }
+
+  private clearRoundTimer() {
+    if (this.roundTimer) {
+      clearTimeout(this.roundTimer)
+      this.roundTimer = null
+    }
+  }
+
+  private snapshotFor(viewerId: string): RoomSnapshot {
+    const you = this.players.get(viewerId)
+    const players: PlayerPublic[] = [...this.players.values()].map((p) => {
+      const base: PlayerPublic = {
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        ready: p.ready,
+      }
+      if (this.phase === 'results') {
+        base.score = p.score
+        base.wordCount = p.submitted.length
+      }
+      return base
+    })
+
+    const room: RoomSnapshot = {
+      roomCode: this.room.id,
+      phase: this.phase,
+      hostId: this.hostId ?? '',
+      players,
+      letters: this.letters,
+      endsAt: this.endsAt,
+      durationMs: ROUND_DURATION_MS,
+      you: {
+        id: viewerId,
+        submitted: you?.submitted ?? [],
+        score: you?.score ?? 0,
+      },
+    }
+
+    if (this.phase === 'results') {
+      room.allValidWords = this.allValidWords
+      room.maxScore = this.maxScore
+      const foundBy: Record<string, string[]> = {}
+      for (const p of this.players.values()) {
+        for (const w of p.submitted) {
+          ;(foundBy[w.word] ??= []).push(p.id)
+        }
+      }
+      room.foundBy = foundBy
+    }
+
+    return room
+  }
+
+  private broadcastSnapshots() {
+    for (const conn of this.room.getConnections()) {
+      if (!this.players.has(conn.id)) continue
+      this.send(conn, { type: 'snapshot', room: this.snapshotFor(conn.id) })
+    }
+  }
+
+  private send(conn: Party.Connection, msg: ServerMessage) {
+    conn.send(JSON.stringify(msg))
+  }
+}
+
+RoomServer satisfies Party.Worker

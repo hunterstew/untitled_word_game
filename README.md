@@ -19,10 +19,20 @@ Requires Node 20+ (22 works). From a clean tree:
 ```bash
 rm -rf node_modules
 npm install
-npm run dev
+npm run dev          # Vite (:5173) + PartyKit rooms (:1999)
 ```
 
-Open the printed local URL, click **Play Solo**, and play a 90-second round.
+Open the Vite URL, click **Play Solo** or **Play with Friends**.
+
+### Test multiplayer locally (two browsers)
+
+1. Terminal: `npm run dev` (starts web + PartyKit).
+2. Window A: Play with Friends → Create room → note the code.
+3. Window B (or incognito): Join with that code + a different display name.
+4. Host starts the round — both get the same letters; words stay private until time’s up.
+5. **Multiple rooms at once:** create another room in a third window with a different code — each code is its own PartyKit room instance.
+
+Guest mode: display name is stored in `localStorage` only (not an account).
 
 > **Note:** The app uses Vite 6 (not Vite 8/Rolldown) so `npm install` works reliably on macOS and Linux without platform-native binding issues.
 
@@ -84,11 +94,19 @@ Re-roll if a pool has too few answers (~20+).
 - Solo results (all valid words, found bold, score x/y)
 - Continue into another solo round
 
-**Not in this PR**
+**Multiplayer (in progress on this branch)**
 
-- Multiplayer rooms / ready-up
-- Round modifiers / twists (including free letter-reuse)
-- Accounts or persistence
+- Create / join room by code (max 8)
+- Guest display name (local only)
+- Shared timer + letters; private words until reveal
+- Results: scoreboard + finder letter-circles per word
+- Host can start next round (others tap I’m ready)
+
+**Still later**
+
+- Round modifiers / free letter-reuse UI
+- Accounts / persistence
+- Deployed PartyKit host (set `VITE_PARTYKIT_HOST`)
 
 ## Rules (MVP defaults)
 

@@ -1,5 +1,5 @@
 import { canMakeFromLetters, countLetters, type LetterCounts } from './letters'
-import { isPangram, MIN_WORD_LENGTH, scoreWord } from './scoring'
+import { MIN_WORD_LENGTH, scoreWord } from './scoring'
 import type { RejectReason, ScoredWord, SubmitResult } from './types'
 
 export interface ValidateContext {
