@@ -108,10 +108,12 @@ Re-roll if a pool has too few answers (~20+).
 
 **Multiplayer (in progress on this branch)**
 
-- Create / join room by code (max 8)
+- Create / join room by code (max 8); host can list a room as **open**
+- Join: pick an open room from the list, or enter a private code
+- Late join: sit out a round in progress, play starting next round
 - Guest display name (local only)
 - Shared timer + letters; private words until reveal
-- Results: this-round + overall rankings; who-found-it color bars
+- Results: this-round + overall rankings; letter columns + finder dots
 - Rematch: host asks **Play again?** → players opt in → host starts next round
 
 **Still later**

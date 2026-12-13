@@ -6,6 +6,7 @@ import { ResultsScreen } from './components/ResultsScreen'
 import { RoundScreen } from './components/RoundScreen'
 import { loadDictionary } from './game/dictionary'
 import { useSoloGame } from './game/useSoloGame'
+import type { RoomVisibility } from '../shared/protocol'
 import './App.css'
 
 type View = 'home' | 'solo-round' | 'solo-results' | 'mp-lobby' | 'mp-room'
@@ -16,6 +17,9 @@ export default function App() {
   const [view, setView] = useState<View>('home')
   const [mpRoom, setMpRoom] = useState<string | null>(null)
   const [mpName, setMpName] = useState<string | null>(null)
+  const [mpCreateVisibility, setMpCreateVisibility] = useState<RoomVisibility | null>(
+    null,
+  )
   const game = useSoloGame(dictionary)
 
   useEffect(() => {
@@ -84,9 +88,10 @@ export default function App() {
       {view === 'mp-lobby' && (
         <MultiplayerLobby
           onBack={() => setView('home')}
-          onEnterRoom={(code, name) => {
+          onEnterRoom={(code, name, visibility) => {
             setMpRoom(code)
             setMpName(name)
+            setMpCreateVisibility(visibility ?? null)
             setView('mp-room')
           }}
         />
@@ -95,8 +100,10 @@ export default function App() {
         <MultiplayerRoom
           roomCode={mpRoom}
           displayName={mpName}
+          createVisibility={mpCreateVisibility}
           onLeave={() => {
             setMpRoom(null)
+            setMpCreateVisibility(null)
             setView('home')
           }}
         />

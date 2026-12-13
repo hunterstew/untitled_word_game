@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import type { RoomSnapshot } from '../../shared/protocol'
+import type { RoomSnapshot, RoomVisibility } from '../../shared/protocol'
 import { useRoom } from '../multiplayer/useRoom'
 import { WordGrid, type WordGridItem } from './WordGrid'
 
 interface MultiplayerRoomProps {
   roomCode: string
   displayName: string
+  createVisibility?: RoomVisibility | null
   onLeave: () => void
 }
 
@@ -19,6 +20,7 @@ function formatTime(ms: number): string {
 export function MultiplayerRoom({
   roomCode,
   displayName,
+  createVisibility = null,
   onLeave,
 }: MultiplayerRoomProps) {
   const {
@@ -26,13 +28,14 @@ export function MultiplayerRoom({
     status,
     error,
     startRound,
+    setVisibility,
     proposeRematch,
     nextRound,
     setReady,
     submitWord,
     lastSubmitMessage,
     lastSubmitOk,
-  } = useRoom(roomCode, displayName)
+  } = useRoom(roomCode, displayName, createVisibility)
 
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -75,6 +78,7 @@ export function MultiplayerRoom({
         room={room}
         onLeave={onLeave}
         onStart={startRound}
+        onSetVisibility={setVisibility}
       />
     )
   }
@@ -147,10 +151,12 @@ function LobbyView({
   room,
   onLeave,
   onStart,
+  onSetVisibility,
 }: {
   room: RoomSnapshot
   onLeave: () => void
   onStart: () => void
+  onSetVisibility: (visibility: RoomVisibility) => void
 }) {
   const isHost = room.you.id === room.hostId
   const [copied, setCopied] = useState(false)
@@ -172,10 +178,25 @@ function LobbyView({
       </button>
       <p className="eyebrow">Room</p>
       <h1 className="results-title code-title">{room.roomCode}</h1>
-      <p className="lede quiet">Share this code — friends join on their device.</p>
+      <p className="lede quiet">
+        {room.visibility === 'open'
+          ? 'Open room — listed for anyone joining, or share the code.'
+          : 'Private room — friends need this code.'}
+      </p>
       <button type="button" className="btn secondary compact" onClick={copyCode}>
         {copied ? 'Copied' : 'Copy code'}
       </button>
+      {isHost ? (
+        <button
+          type="button"
+          className="btn ghost compact"
+          onClick={() =>
+            onSetVisibility(room.visibility === 'open' ? 'private' : 'open')
+          }
+        >
+          {room.visibility === 'open' ? 'Make private' : 'Make open'}
+        </button>
+      ) : null}
       <ul className="player-list">
         {room.players.map((p) => (
           <li key={p.id}>
@@ -253,26 +274,32 @@ function PlayingView({
           </span>
         ))}
       </div>
-      <form className="word-form" onSubmit={handleSubmit}>
-        <input
-          className="word-input"
-          value={input}
-          onChange={(e) => setInput(e.target.value.replace(/[^a-zA-Z]/g, ''))}
-          placeholder="Type a word"
-          maxLength={room.letters.length}
-          autoCapitalize="characters"
-          autoComplete="off"
-          spellCheck={false}
-        />
-        <button type="submit" className="btn primary compact">
-          Submit
-        </button>
-      </form>
-      <p
-        className={`feedback ${feedbackOk === true ? 'ok' : feedbackOk === false ? 'bad' : ''}`}
-      >
-        {feedback ?? 'Opponents’ words stay hidden until time’s up.'}
-      </p>
+      {room.you.spectating ? (
+        <p className="hint">Sitting this round out — you play when the next round starts.</p>
+      ) : (
+        <>
+          <form className="word-form" onSubmit={handleSubmit}>
+            <input
+              className="word-input"
+              value={input}
+              onChange={(e) => setInput(e.target.value.replace(/[^a-zA-Z]/g, ''))}
+              placeholder="Type a word"
+              maxLength={room.letters.length}
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button type="submit" className="btn primary compact">
+              Submit
+            </button>
+          </form>
+          <p
+            className={`feedback ${feedbackOk === true ? 'ok' : feedbackOk === false ? 'bad' : ''}`}
+          >
+            {feedback ?? 'Opponents’ words stay hidden until time’s up.'}
+          </p>
+        </>
+      )}
       <div className="word-list-panel">
         <h2 className="panel-title">
           Your words <span className="count">({room.you.submitted.length})</span>
@@ -407,10 +434,9 @@ function ResultsView({
       </div>
 
       <p className="hint your-score-line">
-        You this round: {room.you.score}
-        {room.maxScore != null ? ` / ${room.maxScore}` : ''}
-        {showOverall ? ` · overall ${room.you.totalScore}` : ''} ·{' '}
-        {room.you.submitted.length} words
+        {room.you.spectating
+          ? 'You sat this round out — you’re in for the next one.'
+          : `You this round: ${room.you.score}${room.maxScore != null ? ` / ${room.maxScore}` : ''}${showOverall ? ` · overall ${room.you.totalScore}` : ''} · ${room.you.submitted.length} words`}
       </p>
 
       <div className="legend player-legend">

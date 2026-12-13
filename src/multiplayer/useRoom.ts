@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import PartySocket from 'partysocket'
 import type {
   ClientMessage,
+  OpenRoomListing,
   RoomSnapshot,
+  RoomVisibility,
   ServerMessage,
 } from '../../shared/protocol'
 
@@ -17,7 +19,11 @@ function partyUrl(roomCode: string) {
   return `${proto}://${HOST}/parties/main/${roomCode}`
 }
 
-export function useRoom(roomCode: string | null, displayName: string | null) {
+export function useRoom(
+  roomCode: string | null,
+  displayName: string | null,
+  createVisibility: RoomVisibility | null = null,
+) {
   const [room, setRoom] = useState<RoomSnapshot | null>(null)
   const [status, setStatus] = useState<'idle' | 'connecting' | 'connected' | 'error'>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -44,7 +50,10 @@ export function useRoom(roomCode: string | null, displayName: string | null) {
 
     socket.addEventListener('open', () => {
       setStatus('connected')
-      send({ type: 'hello', name: displayName })
+      const hello: ClientMessage = createVisibility
+        ? { type: 'hello', name: displayName, visibility: createVisibility }
+        : { type: 'hello', name: displayName }
+      send(hello)
     })
 
     socket.addEventListener('message', (event) => {
@@ -82,13 +91,17 @@ export function useRoom(roomCode: string | null, displayName: string | null) {
       socket.close()
       socketRef.current = null
     }
-  }, [roomCode, displayName])
+  }, [roomCode, displayName, createVisibility])
 
   const send = useCallback((msg: ClientMessage) => {
     socketRef.current?.send(JSON.stringify(msg))
   }, [])
 
   const startRound = useCallback(() => send({ type: 'start_round' }), [send])
+  const setVisibility = useCallback(
+    (visibility: RoomVisibility) => send({ type: 'set_visibility', visibility }),
+    [send],
+  )
   const proposeRematch = useCallback(() => send({ type: 'propose_rematch' }), [send])
   const nextRound = useCallback(() => send({ type: 'next_round' }), [send])
   const setReady = useCallback(
@@ -109,11 +122,57 @@ export function useRoom(roomCode: string | null, displayName: string | null) {
     lastSubmitMessage,
     lastSubmitOk,
     startRound,
+    setVisibility,
     proposeRematch,
     nextRound,
     setReady,
     submitWord,
   }
+}
+
+export function useOpenRooms() {
+  const [rooms, setRooms] = useState<OpenRoomListing[]>([])
+
+  useEffect(() => {
+    const proto = HOST.includes('localhost') || HOST.includes('127.0.0.1') ? 'http' : 'https'
+    const url = `${proto}://${HOST}/parties/directory/list`
+    let cancelled = false
+    const pull = async () => {
+      try {
+        const res = await fetch(url)
+        if (!res.ok) return
+        const data = (await res.json()) as OpenRoomListing[]
+        if (!cancelled && Array.isArray(data)) setRooms(data)
+      } catch {
+        /* directory may be offline locally */
+      }
+    }
+    void pull()
+    const id = window.setInterval(() => void pull(), 2500)
+
+    const socket = new PartySocket({
+      host: HOST,
+      party: 'directory',
+      room: 'list',
+    })
+    const onMessage = (event: MessageEvent) => {
+      try {
+        const data = JSON.parse(String(event.data)) as OpenRoomListing[]
+        if (Array.isArray(data)) setRooms(data)
+      } catch {
+        /* ignore */
+      }
+    }
+    socket.addEventListener('message', onMessage)
+    return () => {
+      cancelled = true
+      window.clearInterval(id)
+      socket.removeEventListener('message', onMessage)
+      socket.close()
+    }
+  }, [])
+
+  return rooms
 }
 
 export function randomRoomCode(): string {

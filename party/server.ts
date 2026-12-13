@@ -10,11 +10,14 @@ import {
   ROUND_DURATION_MS,
   type ClientMessage,
   type PlayerPublic,
+  type OpenRoomListing,
   type RoomPhase,
   type RoomSnapshot,
+  type RoomVisibility,
   type ScoredWordDTO,
   type ServerMessage,
 } from '../shared/protocol'
+import { DIRECTORY_ROOM_ID } from './directory'
 
 const DICTIONARY = new Set(
   DICTIONARY_TEXT.split(/\n+/).map((w) => w.trim().toLowerCase()).filter(Boolean),
@@ -30,6 +33,7 @@ interface PlayerState {
   score: number
   /** Points from completed rounds only until results; then includes this round. */
   totalScore: number
+  spectating: boolean
 }
 
 export default class RoomServer implements Party.Server {
@@ -42,6 +46,7 @@ export default class RoomServer implements Party.Server {
   maxScore = 0
   rematchOpen = false
   roundNumber = 0
+  visibility: RoomVisibility = 'private'
   roundTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(readonly room: Party.Room) {}
@@ -62,6 +67,7 @@ export default class RoomServer implements Party.Server {
       this.resetToLobby()
     }
     this.broadcastSnapshots()
+    void this.publishDirectory()
   }
 
   onMessage(message: string | ArrayBuffer, sender: Party.Connection) {
@@ -76,7 +82,10 @@ export default class RoomServer implements Party.Server {
 
     switch (msg.type) {
       case 'hello':
-        this.handleHello(sender, msg.name)
+        this.handleHello(sender, msg.name, msg.visibility)
+        break
+      case 'set_visibility':
+        this.handleSetVisibility(sender, msg.visibility)
         break
       case 'start_round':
         this.handleStartRound(sender)
@@ -98,7 +107,11 @@ export default class RoomServer implements Party.Server {
     }
   }
 
-  private handleHello(conn: Party.Connection, rawName: string) {
+  private handleHello(
+    conn: Party.Connection,
+    rawName: string,
+    visibility?: RoomVisibility,
+  ) {
     const name = rawName.trim().slice(0, 20)
     if (name.length < 1) {
       this.send(conn, { type: 'error', message: 'Display name required.' })
@@ -118,16 +131,10 @@ export default class RoomServer implements Party.Server {
       return
     }
 
-    if (this.phase === 'playing') {
-      this.send(conn, {
-        type: 'error',
-        message: 'Round in progress — wait for results, then join.',
-      })
-      conn.close()
-      return
-    }
-
-    const color = PLAYER_COLORS[this.players.size % PLAYER_COLORS.length]!
+    const used = new Set([...this.players.values()].map((p) => p.color))
+    const color =
+      PLAYER_COLORS.find((c) => !used.has(c)) ??
+      PLAYER_COLORS[this.players.size % PLAYER_COLORS.length]!
     const player: PlayerState = {
       id: conn.id,
       name,
@@ -136,10 +143,27 @@ export default class RoomServer implements Party.Server {
       submitted: [],
       score: 0,
       totalScore: 0,
+      spectating: this.phase === 'playing',
     }
     this.players.set(conn.id, player)
-    if (!this.hostId) this.hostId = conn.id
+    if (!this.hostId) {
+      this.hostId = conn.id
+      if (visibility === 'open' || visibility === 'private') {
+        this.visibility = visibility
+      }
+    }
     this.broadcastSnapshots()
+    void this.publishDirectory()
+  }
+
+  private handleSetVisibility(sender: Party.Connection, visibility: RoomVisibility) {
+    if (sender.id !== this.hostId) {
+      this.send(sender, { type: 'error', message: 'Only the host can change room visibility.' })
+      return
+    }
+    this.visibility = visibility
+    this.broadcastSnapshots()
+    void this.publishDirectory()
   }
 
   private handleStartRound(sender: Party.Connection) {
@@ -153,6 +177,7 @@ export default class RoomServer implements Party.Server {
       return
     }
     this.beginRound()
+    void this.publishDirectory()
   }
 
   private handleProposeRematch(sender: Party.Connection) {
@@ -203,6 +228,7 @@ export default class RoomServer implements Party.Server {
       p.ready = false
       p.submitted = []
       p.score = 0
+      p.spectating = false
     }
 
     const { letters } = generatePlayableLetterPool(DICTIONARY, SEEDS)
@@ -216,6 +242,7 @@ export default class RoomServer implements Party.Server {
     const delay = Math.max(0, this.endsAt - Date.now())
     this.roundTimer = setTimeout(() => this.endRound(), delay + 50)
     this.broadcastSnapshots()
+    void this.publishDirectory()
   }
 
   private endRound() {
@@ -229,11 +256,20 @@ export default class RoomServer implements Party.Server {
       p.totalScore += p.score
     }
     this.broadcastSnapshots()
+    void this.publishDirectory()
   }
 
   private handleSubmit(sender: Party.Connection, raw: string) {
     const player = this.players.get(sender.id)
     if (!player) return
+    if (player.spectating) {
+      this.send(sender, {
+        type: 'submit_result',
+        ok: false,
+        message: 'You’re sitting this round out — you play starting next round.',
+      })
+      return
+    }
     if (this.phase !== 'playing' || !this.endsAt || Date.now() >= this.endsAt) {
       this.send(sender, { type: 'submit_result', ok: false, message: 'The round is over.' })
       if (this.phase === 'playing') this.endRound()
@@ -283,6 +319,7 @@ export default class RoomServer implements Party.Server {
     }
     player.ready = ready
     this.broadcastSnapshots()
+    void this.publishDirectory()
   }
 
   private resetToLobby() {
@@ -294,6 +331,37 @@ export default class RoomServer implements Party.Server {
     this.maxScore = 0
     this.rematchOpen = false
     this.roundNumber = 0
+    this.visibility = 'private'
+    void this.publishDirectory()
+  }
+
+  private async publishDirectory() {
+    try {
+      const directory = this.room.context.parties.directory
+      if (!directory) return
+      const stub = directory.get(DIRECTORY_ROOM_ID)
+      const host = this.players.get(this.hostId ?? '')
+      const shouldList =
+        this.visibility === 'open' &&
+        this.players.size > 0 &&
+        this.players.size < MAX_ROOM_SIZE
+      const body = shouldList
+        ? JSON.stringify({
+            code: this.room.id,
+            hostName: host?.name ?? 'Host',
+            playerCount: this.players.size,
+            maxPlayers: MAX_ROOM_SIZE,
+            phase: this.phase,
+          } satisfies OpenRoomListing)
+        : JSON.stringify({ code: this.room.id, remove: true as const })
+      await stub.fetch(new Request('http://party/directory', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+      }))
+    } catch (err) {
+      console.error('directory publish failed', err)
+    }
   }
 
   private clearRoundTimer() {
@@ -323,6 +391,7 @@ export default class RoomServer implements Party.Server {
     const room: RoomSnapshot = {
       roomCode: this.room.id,
       phase: this.phase,
+      visibility: this.visibility,
       hostId: this.hostId ?? '',
       players,
       letters: this.letters,
@@ -335,6 +404,7 @@ export default class RoomServer implements Party.Server {
         submitted: you?.submitted ?? [],
         score: you?.score ?? 0,
         totalScore: you?.totalScore ?? 0,
+        spectating: you?.spectating ?? false,
       },
     }
 

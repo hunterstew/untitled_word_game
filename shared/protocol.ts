@@ -14,6 +14,7 @@ export const PLAYER_COLORS = [
 ] as const
 
 export type RoomPhase = 'lobby' | 'playing' | 'results'
+export type RoomVisibility = 'open' | 'private'
 
 export interface PlayerPublic {
   id: string
@@ -34,9 +35,18 @@ export interface ScoredWordDTO {
   pangram?: boolean
 }
 
+export interface OpenRoomListing {
+  code: string
+  hostName: string
+  playerCount: number
+  maxPlayers: number
+  phase: RoomPhase
+}
+
 export interface RoomSnapshot {
   roomCode: string
   phase: RoomPhase
+  visibility: RoomVisibility
   hostId: string
   players: PlayerPublic[]
   letters: string[]
@@ -63,11 +73,14 @@ export interface RoomSnapshot {
     submitted: ScoredWordDTO[]
     score: number
     totalScore: number
+    /** Joined mid-round; cannot submit until the next round starts. */
+    spectating: boolean
   }
 }
 
 export type ClientMessage =
-  | { type: 'hello'; name: string }
+  | { type: 'hello'; name: string; visibility?: RoomVisibility }
+  | { type: 'set_visibility'; visibility: RoomVisibility } // host only
   | { type: 'start_round' }
   | { type: 'submit_word'; word: string }
   | { type: 'propose_rematch' } // host only — opens opt-in

@@ -650,6 +650,17 @@ Likely small relative to current PartyKit room:
 
 Do not build until asked; keep FFA as the shipped multiplayer path.
 
+### Open vs private rooms + late join (shipped)
+
+Free on PartyKit — no extra paid infra.
+
+-   **Private (default):** join by code only; not listed.
+-   **Open:** host opts in; Join shows a live list of open rooms (waiting /
+    in round / between rounds) **and** still accepts a code.
+-   **Late join:** allowed during play or results. Mid-round joiners
+    spectate (see letters/timer, cannot submit) and play starting the
+    next round so the host does not need a new room to add someone.
+
 ------------------------------------------------------------------------
 
 # 7. Possible Round-Generation Approaches

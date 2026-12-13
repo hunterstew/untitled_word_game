@@ -136,6 +136,54 @@
   margin-bottom: 0.75rem;
 }
 
+.visibility-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  text-align: left;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.field-label {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.open-room-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  text-align: left;
+}
+
+.open-room-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(28, 58, 72, 0.12);
+  border-radius: 0.55rem;
+  background: rgba(255, 253, 248, 0.7);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.open-room-code {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.open-room-meta {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .code-title {
   letter-spacing: 0.12em;
   text-transform: uppercase;

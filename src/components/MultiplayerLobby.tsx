@@ -1,20 +1,33 @@
 import { useEffect, useState } from 'react'
-import { randomRoomCode } from '../multiplayer/useRoom'
+import type { RoomVisibility } from '../../shared/protocol'
+import { randomRoomCode, useOpenRooms } from '../multiplayer/useRoom'
 
 const NAME_KEY = 'shared-letters-display-name'
 
 interface MultiplayerLobbyProps {
   onBack: () => void
-  onEnterRoom: (roomCode: string, displayName: string) => void
+  onEnterRoom: (
+    roomCode: string,
+    displayName: string,
+    createVisibility?: RoomVisibility,
+  ) => void
+}
+
+function phaseLabel(phase: string): string {
+  if (phase === 'lobby') return 'waiting to start'
+  if (phase === 'playing') return 'round in progress'
+  return 'between rounds'
 }
 
 export function MultiplayerLobby({ onBack, onEnterRoom }: MultiplayerLobbyProps) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   const [joinCode, setJoinCode] = useState('')
   const [mode, setMode] = useState<'pick' | 'join'>('pick')
+  const [createOpen, setCreateOpen] = useState(false)
   const [editingName, setEditingName] = useState(
     () => !(localStorage.getItem(NAME_KEY) ?? '').trim(),
   )
+  const openRooms = useOpenRooms()
 
   useEffect(() => {
     if (name.trim()) localStorage.setItem(NAME_KEY, name.trim())
@@ -31,8 +44,8 @@ export function MultiplayerLobby({ onBack, onEnterRoom }: MultiplayerLobbyProps)
       </button>
       <h1 className="results-title">Play with friends</h1>
       <p className="lede quiet">
-        Guest mode — your display name sticks on this device (not an account).
-        Max 8 players per room.
+        Guest mode — your display name sticks on this device. Max 8 per room.
+        Open rooms show up here; private rooms need a code.
       </p>
 
       {remembered ? (
@@ -71,11 +84,21 @@ export function MultiplayerLobby({ onBack, onEnterRoom }: MultiplayerLobbyProps)
 
       {mode === 'pick' ? (
         <div className="cta-stack">
+          <label className="visibility-toggle">
+            <input
+              type="checkbox"
+              checked={createOpen}
+              onChange={(e) => setCreateOpen(e.target.checked)}
+            />
+            List as an open room (anyone can join from the list)
+          </label>
           <button
             type="button"
             className="btn primary"
             disabled={!canGo}
-            onClick={() => onEnterRoom(randomRoomCode(), trimmed)}
+            onClick={() =>
+              onEnterRoom(randomRoomCode(), trimmed, createOpen ? 'open' : 'private')
+            }
           >
             Create room
           </button>
@@ -85,13 +108,34 @@ export function MultiplayerLobby({ onBack, onEnterRoom }: MultiplayerLobbyProps)
             disabled={!canGo}
             onClick={() => setMode('join')}
           >
-            Join with code
+            Join a room
           </button>
         </div>
       ) : (
         <div className="cta-stack">
+          {openRooms.length > 0 ? (
+            <div className="open-room-list">
+              <p className="field-label">Open rooms</p>
+              {openRooms.map((r) => (
+                <button
+                  key={r.code}
+                  type="button"
+                  className="open-room-row"
+                  disabled={!canGo}
+                  onClick={() => onEnterRoom(r.code, trimmed)}
+                >
+                  <span className="open-room-code">{r.code}</span>
+                  <span className="open-room-meta">
+                    {r.hostName} · {r.playerCount}/{r.maxPlayers} · {phaseLabel(r.phase)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="hint">No open rooms waiting — enter a code, or create one.</p>
+          )}
           <label className="field">
-            <span>Room code</span>
+            <span>Or enter a room code</span>
             <input
               className="word-input"
               value={joinCode}
@@ -109,7 +153,7 @@ export function MultiplayerLobby({ onBack, onEnterRoom }: MultiplayerLobbyProps)
             disabled={!canGo || joinCode.length < 4}
             onClick={() => onEnterRoom(joinCode, trimmed)}
           >
-            Join room
+            Join with code
           </button>
           <button type="button" className="btn ghost" onClick={() => setMode('pick')}>
             Cancel
