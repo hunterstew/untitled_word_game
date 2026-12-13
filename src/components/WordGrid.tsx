@@ -1,16 +1,32 @@
 import { useMemo } from 'react'
 
+export interface WordFinder {
+  id: string
+  name: string
+  color: string
+}
+
 export interface WordGridItem {
   word: string
   points?: number
+  /** Solo / simple: whether this player (or anyone) found it. */
   found?: boolean
+  /** Multiplayer: you personally found it → full bold. */
+  youFound?: boolean
+  /** Multiplayer: who found it (tiny color pills). */
+  finders?: WordFinder[]
   pangram?: boolean
 }
 
 interface WordGridProps {
   words: WordGridItem[]
-  /** When true, found words render bold; missed words regular. */
+  /** When true, found words render bold; missed words regular (solo). */
   highlightFound?: boolean
+  /**
+   * Multiplayer weight: you = full bold, others-only = medium, nobody = muted.
+   * Implies letter columns still work the same.
+   */
+  personalHighlight?: boolean
   showPoints?: boolean
   emptyMessage?: string
 }
@@ -34,12 +50,12 @@ function groupByInitial(words: WordGridItem[]): [string, WordGridItem[]][] {
 export function WordGrid({
   words,
   highlightFound = false,
+  personalHighlight = false,
   showPoints = false,
   emptyMessage = 'Nothing yet.',
 }: WordGridProps) {
   const sorted = useMemo(
-    () =>
-      [...words].sort((a, b) => a.word.localeCompare(b.word)),
+    () => [...words].sort((a, b) => a.word.localeCompare(b.word)),
     [words],
   )
   const groups = useMemo(() => groupByInitial(sorted), [sorted])
@@ -66,6 +82,7 @@ export function WordGrid({
                   key={item.word}
                   item={item}
                   highlightFound={highlightFound}
+                  personalHighlight={personalHighlight}
                   showPoints={showPoints}
                 />
               ))}
@@ -83,6 +100,7 @@ export function WordGrid({
           key={item.word}
           item={item}
           highlightFound={highlightFound}
+          personalHighlight={personalHighlight}
           showPoints={showPoints}
         />
       ))}
@@ -90,20 +108,46 @@ export function WordGrid({
   )
 }
 
+function weightClass(
+  item: WordGridItem,
+  highlightFound: boolean,
+  personalHighlight: boolean,
+): string {
+  if (personalHighlight) {
+    if (item.youFound) return 'found'
+    if ((item.finders?.length ?? 0) > 0) return 'others'
+    return 'missed'
+  }
+  if (highlightFound && item.found === false) return 'missed'
+  if (highlightFound) return 'found'
+  return ''
+}
+
 function WordRow({
   item,
   highlightFound,
+  personalHighlight,
   showPoints,
 }: {
   item: WordGridItem
   highlightFound: boolean
+  personalHighlight: boolean
   showPoints: boolean
 }) {
-  const found = item.found !== false
+  const weight = weightClass(item, highlightFound, personalHighlight)
   const classes = ['word']
-  if (highlightFound && item.found === false) classes.push('missed')
-  else if (highlightFound) classes.push('found')
+  if (weight) classes.push(weight)
   if (item.pangram) classes.push('pangram')
+
+  const finders = item.finders ?? []
+  const finderLabel =
+    finders.length > 0
+      ? `Found by ${finders.map((f) => f.name).join(', ')}`
+      : undefined
+  const showPts =
+    showPoints &&
+    item.points != null &&
+    (weight !== 'missed' || !highlightFound || personalHighlight)
 
   return (
     <li>
@@ -111,9 +155,22 @@ function WordRow({
         {item.word}
         {item.pangram ? ' ★' : ''}
       </span>
-      {showPoints && item.points != null ? (
+      {finders.length > 0 ? (
+        <span className="finder-pills" title={finderLabel} aria-label={finderLabel}>
+          {finders.map((f) => (
+            <span
+              key={f.id}
+              className="finder-pill"
+              style={{ background: f.color }}
+            />
+          ))}
+        </span>
+      ) : null}
+      {showPts && item.points != null ? (
         <span className="pts">
-          {found || !highlightFound ? `+${item.points}` : item.points}
+          {weight === 'missed' && (highlightFound || personalHighlight)
+            ? item.points
+            : `+${item.points}`}
         </span>
       ) : null}
     </li>

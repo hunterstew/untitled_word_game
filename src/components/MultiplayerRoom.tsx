@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { RoomSnapshot } from '../../shared/protocol'
 import { useRoom } from '../multiplayer/useRoom'
-import { WordGrid } from './WordGrid'
+import { WordGrid, type WordGridItem } from './WordGrid'
 
 interface MultiplayerRoomProps {
   roomCode: string
@@ -328,16 +328,20 @@ function ResultsView({
   const rematchOpen = room.rematchOpen
   const showOverall = room.roundNumber > 1
 
-  const solutionItems = (room.allValidWords ?? []).map((w) => {
-    const finders = foundBy[w.word] ?? []
+  const solutionItems: WordGridItem[] = (room.allValidWords ?? []).map((w) => {
+    const finderIds = foundBy[w.word] ?? []
     return {
       word: w.word,
       points: w.points,
       pangram: w.pangram,
-      found: finders.length > 0,
-      finders,
-      youFound: finders.includes(room.you.id),
-      solo: finders.length === 1,
+      found: finderIds.length > 0,
+      youFound: finderIds.includes(room.you.id),
+      finders: finderIds
+        .map((id) => {
+          const p = playerById[id]
+          return p ? { id: p.id, name: p.name, color: p.color } : null
+        })
+        .filter((f): f is NonNullable<typeof f> => f != null),
     }
   })
 
@@ -422,55 +426,15 @@ function ResultsView({
         <h2 className="panel-title">
           All valid words{' '}
           <span className="count">
-            (color bar = who found it · muted = nobody · solo = only one)
+            (bold = you · medium = others · muted = nobody · dots = who)
           </span>
         </h2>
-        <ul className="mp-word-list">
-          {solutionItems.map((item) => {
-            const finderNames = item.finders
-              .map((id) => playerById[id]?.name)
-              .filter(Boolean)
-              .join(', ')
-            return (
-              <li
-                key={item.word}
-                className={`${item.found ? 'found-row' : 'missed-row'}${item.youFound ? ' yours' : ''}`}
-              >
-                <div className="mp-word-main">
-                  <span
-                    className={`word ${item.found ? 'found' : 'missed'}${item.pangram ? ' pangram' : ''}`}
-                  >
-                    {item.word}
-                    {item.pangram ? ' ★' : ''}
-                    {item.solo ? <span className="solo-tag">solo</span> : null}
-                  </span>
-                  <span className="pts">{item.points}</span>
-                </div>
-                {item.found ? (
-                  <div
-                    className="finder-bar"
-                    title={finderNames}
-                    aria-label={`Found by ${finderNames}`}
-                  >
-                    {item.finders.map((id) => {
-                      const p = playerById[id]
-                      if (!p) return null
-                      return (
-                        <span
-                          key={id}
-                          className="finder-seg"
-                          style={{ background: p.color }}
-                        />
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <div className="finder-bar empty" aria-hidden />
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        <WordGrid
+          words={solutionItems}
+          personalHighlight
+          showPoints
+          emptyMessage="No valid words for this pool."
+        />
       </div>
 
       <div className="cta-stack sticky-cta">
