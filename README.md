@@ -100,7 +100,7 @@ Re-roll if a pool has too few answers (~20+).
 - Guest display name (local only)
 - Shared timer + letters; private words until reveal
 - Results: scoreboard + finder letter-circles per word
-- Host can start next round (others tap I’m ready)
+- Rematch: host asks **Play again?** → players opt in → host starts next round
 
 **Still later**
 
