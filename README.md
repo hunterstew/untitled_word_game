@@ -99,7 +99,7 @@ Re-roll if a pool has too few answers (~20+).
 - Create / join room by code (max 8)
 - Guest display name (local only)
 - Shared timer + letters; private words until reveal
-- Results: scoreboard + finder letter-circles per word
+- Results: this-round + overall rankings; who-found-it color bars
 - Rematch: host asks **Play again?** → players opt in → host starts next round
 
 **Still later**
@@ -107,6 +107,11 @@ Re-roll if a pool has too few answers (~20+).
 - Round modifiers / free letter-reuse UI
 - Accounts / persistence
 - Deployed PartyKit host (set `VITE_PARTYKIT_HOST`)
+- Team / co-op modes (see design brief backlog)
+
+## Design docs
+
+- [`docs/shared-letters-brief.md`](docs/shared-letters-brief.md) — product requirements + post-MVP idea backlog (modifiers, team/co-op, grids, etc.)
 
 ## Rules (MVP defaults)
 
