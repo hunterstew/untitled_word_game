@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { generatePlayableLetterPool } from './playablePool'
+import { loadSeedWords } from './seeds'
 import { findAllValidWords, totalPossibleScore } from './solutions'
 import type { ScoredWord, SoloRoundState, SubmitResult } from './types'
 import { summarizeResults, submitWord } from './validate'
@@ -22,7 +23,27 @@ const initialState = (): SoloRoundState => ({
 export function useSoloGame(dictionary: ReadonlySet<string> | null) {
   const [state, setState] = useState<SoloRoundState>(initialState)
   const [now, setNow] = useState(() => Date.now())
+  const [seedWords, setSeedWords] = useState<string[] | null>(null)
+  const [seedError, setSeedError] = useState<string | null>(null)
   const submittedSetRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    let cancelled = false
+    loadSeedWords()
+      .then((seeds) => {
+        if (!cancelled) setSeedWords(seeds)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setSeedError(
+            err instanceof Error ? err.message : 'Could not load seed words.',
+          )
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     if (state.phase !== 'playing' || state.endsAt == null) return
@@ -46,8 +67,8 @@ export function useSoloGame(dictionary: ReadonlySet<string> | null) {
   }, [state.phase, state.endsAt, now])
 
   const startRound = useCallback(() => {
-    if (!dictionary || dictionary.size === 0) return
-    const letters = generatePlayableLetterPool(dictionary)
+    if (!dictionary || dictionary.size === 0 || !seedWords) return
+    const { letters } = generatePlayableLetterPool(dictionary, seedWords)
     const allValidWords = findAllValidWords(letters, dictionary)
     const maxScore = totalPossibleScore(allValidWords)
     submittedSetRef.current = new Set()
@@ -65,7 +86,7 @@ export function useSoloGame(dictionary: ReadonlySet<string> | null) {
       lastFeedback: null,
       lastFeedbackOk: null,
     })
-  }, [dictionary])
+  }, [dictionary, seedWords])
 
   const trySubmit = useCallback(
     (raw: string): SubmitResult => {
@@ -114,11 +135,7 @@ export function useSoloGame(dictionary: ReadonlySet<string> | null) {
 
   const results = useMemo(
     () =>
-      summarizeResults(
-        state.submitted,
-        state.allValidWords,
-        state.maxScore,
-      ),
+      summarizeResults(state.submitted, state.allValidWords, state.maxScore),
     [state.submitted, state.allValidWords, state.maxScore],
   )
 
@@ -128,5 +145,7 @@ export function useSoloGame(dictionary: ReadonlySet<string> | null) {
     results,
     startRound,
     trySubmit,
+    ready: dictionary != null && seedWords != null,
+    seedError,
   }
 }

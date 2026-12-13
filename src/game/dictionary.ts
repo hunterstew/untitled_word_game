@@ -1,7 +1,10 @@
 let cached: Set<string> | null = null
 let loadPromise: Promise<Set<string>> | null = null
 
-/** Load the bundled ENABLE-based Scrabble-style word list (length ≥ 3). */
+/**
+ * Load the bundled answer list (wordly BEE_ANSWERS — common / NYT-style vocab).
+ * Words are length ≥ 4 and do not contain S (same policy as Spelly Bee / NYT Bee).
+ */
 export async function loadDictionary(
   url = '/dictionary.txt',
 ): Promise<Set<string>> {
@@ -17,7 +20,7 @@ export async function loadDictionary(
           text
             .split(/\n+/)
             .map((w) => w.trim().toLowerCase())
-            .filter((w) => w.length >= 3),
+            .filter((w) => w.length >= 4),
         )
         cached = set
         return set
@@ -32,7 +35,7 @@ export async function loadDictionary(
 
 export function createDictionary(words: Iterable<string>): Set<string> {
   return new Set(
-    [...words].map((w) => w.trim().toLowerCase()).filter((w) => w.length >= 3),
+    [...words].map((w) => w.trim().toLowerCase()).filter((w) => w.length >= 4),
   )
 }
 

@@ -56,7 +56,7 @@ export function RoundScreen({
       <header className="round-top">
         <div className="round-meta">
           <span className="meta-label">Solo round</span>
-          <span className="meta-rules">3+ letters · length scoring</span>
+          <span className="meta-rules">4+ letters · length scoring</span>
         </div>
         <div
           className={`timer ${urgent ? 'urgent' : ''}`}
@@ -122,7 +122,7 @@ export function RoundScreen({
         role="status"
         aria-live="polite"
       >
-        {feedback ?? 'Find words of 3 or more letters.'}
+        {feedback ?? 'Find words of 4 or more letters.'}
       </p>
 
       <div className="word-list-panel">

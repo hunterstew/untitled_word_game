@@ -3,7 +3,6 @@ import { scoreWord } from './scoring'
 
 describe('scoreWord', () => {
   it('scores by length using the MVP table', () => {
-    expect(scoreWord('cat')).toBe(1)
     expect(scoreWord('cast')).toBe(2)
     expect(scoreWord('crate')).toBe(4)
     expect(scoreWord('crates')).toBe(6)
@@ -12,9 +11,10 @@ describe('scoreWord', () => {
     expect(scoreWord('abcdefghij')).toBe(12)
   })
 
-  it('returns 0 for words shorter than 3', () => {
+  it('returns 0 for words shorter than 4', () => {
     expect(scoreWord('')).toBe(0)
     expect(scoreWord('a')).toBe(0)
     expect(scoreWord('ab')).toBe(0)
+    expect(scoreWord('cat')).toBe(0)
   })
 })

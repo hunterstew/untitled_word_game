@@ -34,7 +34,7 @@ export function HomeScreen({
             {dictionaryError}
           </p>
         ) : (
-          <p className="hint">90 seconds · 7–8 letters · no account needed</p>
+          <p className="hint">90 seconds · 7–8 letters · 4+ letter words</p>
         )}
       </div>
     </section>

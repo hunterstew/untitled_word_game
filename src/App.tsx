@@ -52,8 +52,8 @@ export default function App() {
     <div className="app-shell">
       {view === 'home' && (
         <HomeScreen
-          dictionaryReady={dictionary != null}
-          dictionaryError={dictionaryError}
+          dictionaryReady={game.ready}
+          dictionaryError={dictionaryError ?? game.seedError}
           onPlaySolo={playSolo}
         />
       )}

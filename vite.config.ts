@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'dictionary.txt'],
+      includeAssets: ['favicon.svg', 'dictionary.txt', 'seed-words.txt'],
       manifest: {
         name: 'Shared Letters',
         short_name: 'Shared Letters',

@@ -1,13 +1,15 @@
-/** Length-based Spelling Bee-style scoring (MVP defaults). */
+/**
+ * Length-based scoring (MVP defaults).
+ * Dictionary (wordly BEE_ANSWERS) starts at 4 letters, so 3-letter scores are unused.
+ */
 const SCORE_BY_LENGTH: Record<number, number> = {
-  3: 1,
   4: 2,
   5: 4,
   6: 6,
   7: 9,
 }
 
-export const MIN_WORD_LENGTH = 3
+export const MIN_WORD_LENGTH = 4
 
 export function scoreWord(word: string): number {
   const len = word.length
