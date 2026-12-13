@@ -18,7 +18,7 @@ const dictionary = createDictionary([
 ])
 
 describe('findAllValidWords', () => {
-  it('returns sorted constructible dictionary words with scores', () => {
+  it('returns sorted constructible dictionary words with Bee scores', () => {
     const words = findAllValidWords(['C', 'A', 'S', 'T', 'E'], dictionary)
     expect(words.map((w) => w.word)).toEqual([
       'cast',
@@ -26,12 +26,12 @@ describe('findAllValidWords', () => {
       'east',
       'seat',
     ])
-    expect(words.find((w) => w.word === 'cast')?.points).toBe(2)
-    expect(words.find((w) => w.word === 'caste')?.points).toBe(4)
+    expect(words.find((w) => w.word === 'cast')?.points).toBe(1)
+    expect(words.find((w) => w.word === 'caste')?.points).toBe(12) // 5 + pangram 7
+    expect(words.find((w) => w.word === 'caste')?.pangram).toBe(true)
   })
 
   it('excludes words that need unavailable letters', () => {
-    // One E in the pool → "create" (needs EE) is out
     const words = findAllValidWords(['C', 'A', 'T', 'E', 'R'], dictionary)
     expect(words.map((w) => w.word)).toEqual([
       'cater',

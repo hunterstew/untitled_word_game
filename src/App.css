@@ -415,6 +415,10 @@
   color: var(--muted);
 }
 
+.word-grid .word.pangram {
+  color: var(--accent-hot);
+}
+
 .word-grid .pts {
   color: var(--muted);
   font-size: 0.8rem;

@@ -1,5 +1,5 @@
 import { canMakeFromLetters, countLetters, type LetterCounts } from './letters'
-import { MIN_WORD_LENGTH, scoreWord } from './scoring'
+import { isPangram, MIN_WORD_LENGTH, scoreWord } from './scoring'
 import type { RejectReason, ScoredWord, SubmitResult } from './types'
 
 export interface ValidateContext {
@@ -45,9 +45,9 @@ export function submitWord(
     return { ok: false, reason, message: MESSAGES[reason] }
   }
 
-  const points = scoreWord(word)
+  const points = scoreWord(word, ctx.letters)
   const priorScore = [...ctx.alreadySubmitted].reduce(
-    (sum, w) => sum + scoreWord(w),
+    (sum, w) => sum + scoreWord(w, ctx.letters),
     0,
   )
 

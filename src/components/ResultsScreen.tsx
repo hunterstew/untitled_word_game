@@ -16,6 +16,7 @@ export function ResultsScreen({
     word: w.word,
     points: w.points,
     found: summary.foundWordSet.has(w.word),
+    pangram: w.pangram,
   }))
 
   return (

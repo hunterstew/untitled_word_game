@@ -4,6 +4,7 @@ export interface WordGridItem {
   word: string
   points?: number
   found?: boolean
+  pangram?: boolean
 }
 
 interface WordGridProps {
@@ -99,16 +100,17 @@ function WordRow({
   showPoints: boolean
 }) {
   const found = item.found !== false
-  const className =
-    highlightFound && item.found === false
-      ? 'word missed'
-      : highlightFound
-        ? 'word found'
-        : 'word'
+  const classes = ['word']
+  if (highlightFound && item.found === false) classes.push('missed')
+  else if (highlightFound) classes.push('found')
+  if (item.pangram) classes.push('pangram')
 
   return (
     <li>
-      <span className={className}>{item.word}</span>
+      <span className={classes.join(' ')}>
+        {item.word}
+        {item.pangram ? ' ★' : ''}
+      </span>
       {showPoints && item.points != null ? (
         <span className="pts">
           {found || !highlightFound ? `+${item.points}` : item.points}

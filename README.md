@@ -97,7 +97,7 @@ Re-roll if a pool has too few answers (~20+).
 | Timer | 90 seconds |
 | Letters | 7 or 8 (always has a full-pool pangram) |
 | Min word length | 4 |
-| Scoring | 4→2, 5→4, 6→6, 7→9, 8+→12 |
+| Scoring | Bee: 4→1; longer→1 per letter; pangram +7 |
 | Letter use | Multiset counts from the shared pool (free-repeat later) |
 | Dictionary | `tools/build_words.py` output (no S, ≤10 unique letters) |
 

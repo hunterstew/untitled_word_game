@@ -56,7 +56,7 @@ export function RoundScreen({
       <header className="round-top">
         <div className="round-meta">
           <span className="meta-label">Solo round</span>
-          <span className="meta-rules">4+ letters · length scoring</span>
+          <span className="meta-rules">Bee scoring · pangram +7</span>
         </div>
         <div
           className={`timer ${urgent ? 'urgent' : ''}`}
@@ -130,7 +130,11 @@ export function RoundScreen({
           Your words <span className="count">({submitted.length})</span>
         </h2>
         <WordGrid
-          words={submitted.map((w) => ({ word: w.word, points: w.points }))}
+          words={submitted.map((w) => ({
+            word: w.word,
+            points: w.points,
+            pangram: w.pangram,
+          }))}
           showPoints
           emptyMessage="Nothing yet — keep looking."
         />

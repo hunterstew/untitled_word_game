@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { generatePlayableLetterPool } from './playablePool'
 import { loadSeedWords } from './seeds'
+import { isPangram } from './scoring'
 import { findAllValidWords, totalPossibleScore } from './solutions'
 import type { ScoredWord, SoloRoundState, SubmitResult } from './types'
 import { summarizeResults, submitWord } from './validate'
@@ -114,17 +115,23 @@ export function useSoloGame(dictionary: ReadonlySet<string> | null) {
         return result
       }
 
-      const entry: ScoredWord = { word: result.word, points: result.points }
+      const pangram = isPangram(result.word, state.letters)
+      const entry: ScoredWord = {
+        word: result.word,
+        points: result.points,
+        pangram,
+      }
       submittedSetRef.current.add(result.word)
       setState((prev) => {
         const submitted = [...prev.submitted, entry].sort((a, b) =>
           a.word.localeCompare(b.word),
         )
+        const pangramLabel = pangram ? ' · Pangram!' : ''
         return {
           ...prev,
           submitted,
           score: prev.score + result.points,
-          lastFeedback: `+${result.points} · ${result.word.toUpperCase()}`,
+          lastFeedback: `+${result.points} · ${result.word.toUpperCase()}${pangramLabel}`,
           lastFeedbackOk: true,
         }
       })

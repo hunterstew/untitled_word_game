@@ -1,20 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { scoreWord } from './scoring'
+import { isPangram, scoreWord } from './scoring'
 
-describe('scoreWord', () => {
-  it('scores by length using the MVP table', () => {
-    expect(scoreWord('cast')).toBe(2)
-    expect(scoreWord('crate')).toBe(4)
-    expect(scoreWord('crates')).toBe(6)
-    expect(scoreWord('cratezz')).toBe(9)
-    expect(scoreWord('cratezzz')).toBe(12)
-    expect(scoreWord('abcdefghij')).toBe(12)
+describe('scoreWord (NYT Bee rules)', () => {
+  const letters7 = ['C', 'R', 'E', 'A', 'T', 'O', 'R']
+
+  it('scores 4-letter words as 1 point', () => {
+    expect(scoreWord('care', letters7)).toBe(1)
+  })
+
+  it('scores longer words as 1 point per letter', () => {
+    expect(scoreWord('crate', letters7)).toBe(5)
+    expect(scoreWord('create', letters7)).toBe(6)
+    expect(scoreWord('reactor', letters7)).toBe(7 + 7) // pangram +7
+  })
+
+  it('adds +7 for a strict pangram', () => {
+    expect(scoreWord('creator', letters7)).toBe(14)
+    expect(isPangram('creator', letters7)).toBe(true)
+    expect(isPangram('create', letters7)).toBe(false)
   })
 
   it('returns 0 for words shorter than 4', () => {
-    expect(scoreWord('')).toBe(0)
-    expect(scoreWord('a')).toBe(0)
-    expect(scoreWord('ab')).toBe(0)
-    expect(scoreWord('cat')).toBe(0)
+    expect(scoreWord('cat', letters7)).toBe(0)
+  })
+
+  it('free-repeat pangram uses every unique letter at least once', () => {
+    const unique = ['C', 'R', 'E', 'A', 'T', 'O', 'U']
+    expect(isPangram('creator', unique, 'free')).toBe(false) // missing U, has R twice ok but no U
+    expect(isPangram('outear', unique, 'free')).toBe(false)
+    expect(isPangram('outcare', unique, 'free')).toBe(true)
+    expect(scoreWord('outcare', unique, 'free')).toBe(7 + 7)
   })
 })

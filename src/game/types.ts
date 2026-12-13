@@ -10,6 +10,7 @@ export type RejectReason =
 export interface ScoredWord {
   word: string
   points: number
+  pangram?: boolean
 }
 
 export interface SubmitSuccess {

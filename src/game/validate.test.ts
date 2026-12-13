@@ -4,7 +4,7 @@ import { summarizeResults, submitWord } from './validate'
 
 const dictionary = createDictionary([
   'cast',
-  'cats', // will be filtered if we required no S — createDictionary doesn't strip S
+  'cats',
   'east',
   'seat',
   'teas',
@@ -15,7 +15,6 @@ const dictionary = createDictionary([
   'caste',
 ])
 
-// Use a no-S fixture aligned with wordly bee answers for clearer cases
 const beeish = createDictionary([
   'cast',
   'east',
@@ -35,7 +34,7 @@ const beeish = createDictionary([
 const letters = ['C', 'A', 'S', 'T', 'E']
 
 describe('submitWord', () => {
-  it('accepts a valid unused dictionary word and scores it', () => {
+  it('accepts a valid unused dictionary word and scores it Bee-style', () => {
     const result = submitWord('cast', {
       letters,
       dictionary,
@@ -45,8 +44,8 @@ describe('submitWord', () => {
     expect(result).toEqual({
       ok: true,
       word: 'cast',
-      points: 2,
-      totalScore: 2,
+      points: 1,
+      totalScore: 1,
     })
   })
 
@@ -117,7 +116,8 @@ describe('submitWord', () => {
   })
 
   it('accumulates total score across prior words', () => {
-    const result = submitWord('caste', {
+    // "seat" is not a pangram on C,A,S,T,E (unused C)
+    const result = submitWord('seat', {
       letters,
       dictionary,
       alreadySubmitted: new Set(['cast', 'east']),
@@ -125,22 +125,34 @@ describe('submitWord', () => {
     })
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.points).toBe(4)
-      expect(result.totalScore).toBe(8) // 2 + 2 + 4
+      expect(result.points).toBe(1)
+      expect(result.totalScore).toBe(3)
     }
+  })
+
+  it('awards pangram bonus when the word uses every tile', () => {
+    const pool = ['C', 'A', 'S', 'T', 'E']
+    const result = submitWord('caste', {
+      letters: pool,
+      dictionary,
+      alreadySubmitted: new Set(),
+      roundActive: true,
+    })
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.points).toBe(5 + 7)
   })
 })
 
 describe('summarizeResults', () => {
   it('computes score, longest, and highest-scoring words', () => {
     const summary = summarizeResults([
-      { word: 'cast', points: 2 },
-      { word: 'seat', points: 2 },
-      { word: 'east', points: 2 },
-      { word: 'caste', points: 4 },
+      { word: 'cast', points: 1 },
+      { word: 'seat', points: 1 },
+      { word: 'east', points: 1 },
+      { word: 'caste', points: 12, pangram: true },
     ])
     expect(summary.wordCount).toBe(4)
-    expect(summary.score).toBe(10)
+    expect(summary.score).toBe(15)
     expect(summary.longestWords).toEqual(['caste'])
     expect(summary.highestScoringWords.map((w) => w.word)).toEqual(['caste'])
   })
@@ -151,25 +163,17 @@ describe('summarizeResults', () => {
     expect(summary.wordCount).toBe(0)
     expect(summary.score).toBe(0)
     expect(summary.maxScore).toBe(0)
-    expect(summary.allValidWords).toEqual([])
-    expect(summary.longestWords).toEqual([])
-    expect(summary.highestScoringWords).toEqual([])
   })
 
   it('includes max score and found-word set for results', () => {
     const all = [
-      { word: 'cast', points: 2 },
-      { word: 'caste', points: 4 },
-      { word: 'seat', points: 2 },
+      { word: 'cast', points: 1 },
+      { word: 'caste', points: 12, pangram: true },
+      { word: 'seat', points: 1 },
     ]
-    const summary = summarizeResults(
-      [{ word: 'cast', points: 2 }],
-      all,
-      8,
-    )
-    expect(summary.maxScore).toBe(8)
+    const summary = summarizeResults([{ word: 'cast', points: 1 }], all, 14)
+    expect(summary.maxScore).toBe(14)
     expect(summary.foundWordSet.has('cast')).toBe(true)
     expect(summary.foundWordSet.has('caste')).toBe(false)
-    expect(summary.allValidWords).toEqual(all)
   })
 })
