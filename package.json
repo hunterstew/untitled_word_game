@@ -7,6 +7,8 @@
     "dev": "concurrently -k -n web,party -c teal,magenta \"vite\" \"partykit dev\"",
     "dev:web": "vite",
     "dev:party": "partykit dev",
+    "pull": "bash scripts/pull.sh",
+    "pull:watch": "bash scripts/dev-pull.sh",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

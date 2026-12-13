@@ -24,6 +24,18 @@ npm run dev          # Vite (:5173) + PartyKit rooms (:1999)
 
 Open the Vite URL, click **Play Solo** or **Play with Friends**.
 
+### Pulling updates (avoids package-lock fights)
+
+`npm install` on macOS often rewrites `package-lock.json` in ways that
+block a plain `git pull`. Use:
+
+```bash
+npm run pull          # discards local lockfile drift, then ff-only pull
+npm run pull:watch    # same, every 15s while you leave npm run dev up
+```
+
+Prefer `npm ci` after a pull that changed deps (uses the lockfile as-is).
+
 ### Test multiplayer locally (two browsers)
 
 1. Terminal: `npm run dev` (starts web + PartyKit).
