@@ -19,6 +19,7 @@ export interface PlayerPublic {
   id: string
   name: string
   color: string
+  /** Opted in for next round (only meaningful when rematchOpen). */
   ready: boolean
   /** Only present during results (and to yourself during play via private channel). */
   score?: number
@@ -39,6 +40,11 @@ export interface RoomSnapshot {
   letters: string[]
   endsAt: number | null
   durationMs: number
+  /**
+   * Results: host has asked “Play again?” and players may opt in.
+   * False while everyone is still browsing the board.
+   */
+  rematchOpen: boolean
   /** Present in results: every valid word for the pool. */
   allValidWords?: ScoredWordDTO[]
   maxScore?: number
@@ -59,8 +65,9 @@ export type ClientMessage =
   | { type: 'hello'; name: string }
   | { type: 'start_round' }
   | { type: 'submit_word'; word: string }
-  | { type: 'set_ready'; ready: boolean }
-  | { type: 'next_round' } // host only — can force even if others aren't ready
+  | { type: 'propose_rematch' } // host only — opens opt-in
+  | { type: 'set_ready'; ready: boolean } // opt in / out after rematch opens
+  | { type: 'next_round' } // host only — start next round once rematch is open
 
 export type ServerMessage =
   | { type: 'snapshot'; room: RoomSnapshot }

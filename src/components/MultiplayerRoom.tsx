@@ -26,6 +26,7 @@ export function MultiplayerRoom({
     status,
     error,
     startRound,
+    proposeRematch,
     nextRound,
     setReady,
     submitWord,
@@ -94,6 +95,7 @@ export function MultiplayerRoom({
   return (
     <ResultsView
       room={room}
+      onProposeRematch={proposeRematch}
       onReady={setReady}
       onNext={nextRound}
       onLeave={onLeave}
@@ -105,14 +107,18 @@ function PlayerChip({
   name,
   color,
   ready,
+  showReady,
   isHost,
   score,
+  wordCount,
 }: {
   name: string
   color: string
   ready?: boolean
+  showReady?: boolean
   isHost?: boolean
   score?: number
+  wordCount?: number
 }) {
   return (
     <div className="player-chip">
@@ -122,9 +128,16 @@ function PlayerChip({
       <span className="player-chip-name">
         {name}
         {isHost ? ' · host' : ''}
-        {ready ? ' ✓' : ''}
+        {showReady ? (ready ? ' · in' : ' · …') : ''}
       </span>
-      {score != null ? <span className="player-chip-score">{score}</span> : null}
+      {score != null ? (
+        <span className="player-chip-score">
+          {score}
+          {wordCount != null ? (
+            <span className="player-chip-words"> · {wordCount}w</span>
+          ) : null}
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -139,6 +152,18 @@ function LobbyView({
   onStart: () => void
 }) {
   const isHost = room.you.id === room.hostId
+  const [copied, setCopied] = useState(false)
+
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(room.roomCode)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      setCopied(false)
+    }
+  }
+
   return (
     <section className="screen">
       <button type="button" className="btn ghost back" onClick={onLeave}>
@@ -147,6 +172,9 @@ function LobbyView({
       <p className="eyebrow">Room</p>
       <h1 className="results-title code-title">{room.roomCode}</h1>
       <p className="lede quiet">Share this code — friends join on their device.</p>
+      <button type="button" className="btn secondary compact" onClick={copyCode}>
+        {copied ? 'Copied' : 'Copy code'}
+      </button>
       <ul className="player-list">
         {room.players.map((p) => (
           <li key={p.id}>
@@ -159,7 +187,12 @@ function LobbyView({
         ))}
       </ul>
       {isHost ? (
-        <button type="button" className="btn primary" onClick={onStart}>
+        <button
+          type="button"
+          className="btn primary"
+          onClick={onStart}
+          disabled={room.players.length < 1}
+        >
           Start round
         </button>
       ) : (
@@ -262,11 +295,13 @@ function PlayingView({
 
 function ResultsView({
   room,
+  onProposeRematch,
   onReady,
   onNext,
   onLeave,
 }: {
   room: RoomSnapshot
+  onProposeRematch: () => void
   onReady: (ready: boolean) => void
   onNext: () => void
   onLeave: () => void
@@ -278,8 +313,13 @@ function ResultsView({
     () => Object.fromEntries(room.players.map((p) => [p.id, p])),
     [room.players],
   )
-  const readyCount = room.players.filter((p) => p.ready).length
-  const allReady = readyCount === room.players.length && room.players.length > 0
+  const ranked = useMemo(
+    () => [...room.players].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
+    [room.players],
+  )
+  const winner = ranked[0]
+  const inCount = room.players.filter((p) => p.ready).length
+  const rematchOpen = room.rematchOpen
 
   const solutionItems = (room.allValidWords ?? []).map((w) => ({
     word: w.word,
@@ -293,24 +333,40 @@ function ResultsView({
     <section className="screen results-screen">
       <p className="eyebrow">Round over · {room.roomCode}</p>
       <h1 className="results-title">Results</h1>
+      {winner ? (
+        <p className="lede quiet winner-line">
+          {winner.name} leads with {winner.score ?? 0}
+          {room.maxScore != null ? ` / ${room.maxScore}` : ''} pts
+        </p>
+      ) : null}
+
+      <div className="letter-pool compact-pool">
+        {room.letters.map((letter, i) => (
+          <span key={`${letter}-${i}`} className="letter-tile">
+            {letter}
+          </span>
+        ))}
+      </div>
 
       <div className="scoreboard">
-        {[...room.players]
-          .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-          .map((p) => (
-            <PlayerChip
-              key={p.id}
-              name={p.name}
-              color={p.color}
-              ready={p.ready}
-              isHost={p.id === room.hostId}
-              score={p.score}
-            />
-          ))}
+        {ranked.map((p) => (
+          <PlayerChip
+            key={p.id}
+            name={p.name}
+            color={p.color}
+            ready={p.ready}
+            showReady={rematchOpen}
+            isHost={p.id === room.hostId}
+            score={p.score}
+            wordCount={p.wordCount}
+          />
+        ))}
       </div>
-      <p className="hint ready-summary">
-        Ready {readyCount}/{room.players.length}
-        {allReady ? ' — everyone is ready' : ''}
+
+      <p className="hint your-score-line">
+        You: {room.you.score}
+        {room.maxScore != null ? ` / ${room.maxScore}` : ''} ·{' '}
+        {room.you.submitted.length} words
       </p>
 
       <div className="legend player-legend">
@@ -334,7 +390,9 @@ function ResultsView({
         <ul className="mp-word-list">
           {solutionItems.map((item) => (
             <li key={item.word} className={item.found ? 'found-row' : 'missed-row'}>
-              <span className={`word ${item.found ? 'found' : 'missed'}${item.pangram ? ' pangram' : ''}`}>
+              <span
+                className={`word ${item.found ? 'found' : 'missed'}${item.pangram ? ' pangram' : ''}`}
+              >
                 {item.word}
                 {item.pangram ? ' ★' : ''}
               </span>
@@ -361,19 +419,34 @@ function ResultsView({
       </div>
 
       <div className="cta-stack sticky-cta">
-        <button
-          type="button"
-          className={`btn ${me?.ready ? 'secondary' : 'primary'}`}
-          onClick={() => onReady(!me?.ready)}
-        >
-          {me?.ready ? 'Not ready' : "I'm ready"}
-        </button>
-        {isHost ? (
-          <button type="button" className="btn primary" onClick={onNext}>
-            {allReady ? 'Next round' : 'Next round (host can go anytime)'}
-          </button>
+        {!rematchOpen ? (
+          isHost ? (
+            <button type="button" className="btn primary" onClick={onProposeRematch}>
+              Play again?
+            </button>
+          ) : (
+            <p className="hint">Browsing results — host will ask to play again.</p>
+          )
         ) : (
-          <p className="hint">Host starts the next round when ready.</p>
+          <>
+            <p className="hint ready-summary">
+              In for next round: {inCount}/{room.players.length}
+            </p>
+            <button
+              type="button"
+              className={`btn ${me?.ready ? 'secondary' : 'primary'}`}
+              onClick={() => onReady(!me?.ready)}
+            >
+              {me?.ready ? 'Opt out' : "I'm in"}
+            </button>
+            {isHost ? (
+              <button type="button" className="btn primary" onClick={onNext}>
+                Start next round
+              </button>
+            ) : (
+              <p className="hint">Host starts when the group is ready.</p>
+            )}
+          </>
         )}
         <button type="button" className="btn ghost" onClick={onLeave}>
           Leave room

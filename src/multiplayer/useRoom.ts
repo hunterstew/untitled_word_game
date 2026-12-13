@@ -89,6 +89,7 @@ export function useRoom(roomCode: string | null, displayName: string | null) {
   }, [])
 
   const startRound = useCallback(() => send({ type: 'start_round' }), [send])
+  const proposeRematch = useCallback(() => send({ type: 'propose_rematch' }), [send])
   const nextRound = useCallback(() => send({ type: 'next_round' }), [send])
   const setReady = useCallback(
     (ready: boolean) => send({ type: 'set_ready', ready }),
@@ -108,6 +109,7 @@ export function useRoom(roomCode: string | null, displayName: string | null) {
     lastSubmitMessage,
     lastSubmitOk,
     startRound,
+    proposeRematch,
     nextRound,
     setReady,
     submitWord,

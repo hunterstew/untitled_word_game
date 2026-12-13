@@ -38,6 +38,7 @@ export default class RoomServer implements Party.Server {
   endsAt: number | null = null
   allValidWords: ScoredWordDTO[] = []
   maxScore = 0
+  rematchOpen = false
   roundTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(readonly room: Party.Room) {}
@@ -79,6 +80,9 @@ export default class RoomServer implements Party.Server {
         break
       case 'submit_word':
         this.handleSubmit(sender, msg.word)
+        break
+      case 'propose_rematch':
+        this.handleProposeRematch(sender)
         break
       case 'set_ready':
         this.handleReady(sender, msg.ready)
@@ -147,13 +151,41 @@ export default class RoomServer implements Party.Server {
     this.beginRound()
   }
 
+  private handleProposeRematch(sender: Party.Connection) {
+    if (sender.id !== this.hostId) {
+      this.send(sender, { type: 'error', message: 'Only the host can ask to play again.' })
+      return
+    }
+    if (this.phase !== 'results') {
+      this.send(sender, { type: 'error', message: 'Wait for results first.' })
+      return
+    }
+    if (this.rematchOpen) return
+    this.rematchOpen = true
+    for (const p of this.players.values()) p.ready = false
+    const host = this.players.get(sender.id)
+    if (host) host.ready = true
+    this.broadcastSnapshots()
+  }
+
   private handleNextRound(sender: Party.Connection) {
     if (sender.id !== this.hostId) {
       this.send(sender, { type: 'error', message: 'Only the host can start the next round.' })
       return
     }
-    if (this.phase !== 'results' && this.phase !== 'lobby') {
+    if (this.phase === 'lobby') {
+      this.beginRound()
+      return
+    }
+    if (this.phase !== 'results') {
       this.send(sender, { type: 'error', message: 'Finish the current round first.' })
+      return
+    }
+    if (!this.rematchOpen) {
+      this.send(sender, {
+        type: 'error',
+        message: 'Ask “Play again?” first so others can opt in.',
+      })
       return
     }
     this.beginRound()
@@ -161,6 +193,7 @@ export default class RoomServer implements Party.Server {
 
   private beginRound() {
     this.clearRoundTimer()
+    this.rematchOpen = false
     for (const p of this.players.values()) {
       p.ready = false
       p.submitted = []
@@ -185,6 +218,7 @@ export default class RoomServer implements Party.Server {
     if (this.phase !== 'playing') return
     this.phase = 'results'
     this.endsAt = null
+    this.rematchOpen = false
     for (const p of this.players.values()) p.ready = false
     this.broadcastSnapshots()
   }
@@ -232,7 +266,13 @@ export default class RoomServer implements Party.Server {
   private handleReady(sender: Party.Connection, ready: boolean) {
     const player = this.players.get(sender.id)
     if (!player) return
-    if (this.phase !== 'results' && this.phase !== 'lobby') return
+    if (this.phase !== 'results' || !this.rematchOpen) {
+      this.send(sender, {
+        type: 'error',
+        message: 'Wait for the host to ask “Play again?”',
+      })
+      return
+    }
     player.ready = ready
     this.broadcastSnapshots()
   }
@@ -244,6 +284,7 @@ export default class RoomServer implements Party.Server {
     this.endsAt = null
     this.allValidWords = []
     this.maxScore = 0
+    this.rematchOpen = false
   }
 
   private clearRoundTimer() {
@@ -277,6 +318,7 @@ export default class RoomServer implements Party.Server {
       letters: this.letters,
       endsAt: this.endsAt,
       durationMs: ROUND_DURATION_MS,
+      rematchOpen: this.rematchOpen,
       you: {
         id: viewerId,
         submitted: you?.submitted ?? [],
